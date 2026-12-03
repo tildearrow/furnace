@@ -674,7 +674,7 @@ void initParams() {
   params.push_back(TAParam("t","txtout",true,pTxtOut,"<filename>","export as text file"));
 #ifdef WITH_JSON
   params.push_back(TAParam("j","jsonout",true,pJsonOut,"<filename>","export as JSON file"));
-  params.push_back(TAParam("J","jsonconf",true,pJsonConf,"<filename>","set configuration parameters for JSON export"));
+  params.push_back(TAParam("J","jsonconf",true,pJsonConf,"<key>=<value>","set configuration parameters for JSON export"));
 #endif  // WITH_JSON
   params.push_back(TAParam("L","loglevel",true,pLogLevel,"debug|info|warning|error","set the log level (info by default)"));
   params.push_back(TAParam("v","view",true,pView,"pattern|commands|nothing","set visualization (nothing by default)"));
@@ -731,13 +731,13 @@ static void handleTermGUI(int) {
 
 static bool isOutputMode() {
 #ifdef WITH_JSON
-  if (jsonOutName != "") return true;
-#endif
-  if (outName != "") return true;
-  if (vgmOutName != "") return true;
-  if (cmdOutName != "") return true;
-  if (romOutName != "") return true;
-  if (txtOutName != "") return true;
+  if (jsonOutName!="") return true;
+#endif  // WITH_JSON
+  if (outName!="") return true;
+  if (vgmOutName!="") return true;
+  if (cmdOutName!="") return true;
+  if (romOutName!="") return true;
+  if (txtOutName!="") return true;
   return false;
 }
 
@@ -1220,7 +1220,7 @@ int main(int argc, char** argv) {
 #define JSON_CFG_STR(s) #s
 #define JSON_CFG_BOOL_MAP(optionName) \
       do { if (jsonExportCommandLineConf.find(JSON_CFG_XSTR(optionName))!=jsonExportCommandLineConf.cend()) \
-          jsonExportOptions.optionName = (jsonExportCommandLineConf[JSON_CFG_XSTR(optionName)]!="false"); } while (false)
+          jsonExportOptions.optionName=(jsonExportCommandLineConf[JSON_CFG_XSTR(optionName)]!="false"); } while (false)
       JSON_CFG_BOOL_MAP(jsonPretty);
       JSON_CFG_BOOL_MAP(exportMetadata);
       JSON_CFG_BOOL_MAP(exportChips);
@@ -1235,10 +1235,10 @@ int main(int argc, char** argv) {
 #undef JSON_CFG_STR
 #undef JSON_CFG_BOOL_MAP
 
-      SafeWriter *w=e.saveJSON(&jsonExportOptions);
+      SafeWriter* w=e.saveJSON(&jsonExportOptions);
 
       if (w!=NULL) {
-        FILE *f=ps_fopen(jsonOutName.c_str(),"wb");
+        FILE* f=ps_fopen(jsonOutName.c_str(),"wb");
         if (f!=NULL) {
           fwrite(w->getFinalBuf(),1,w->size(),f);
           fclose(f);
