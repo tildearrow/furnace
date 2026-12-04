@@ -24,6 +24,8 @@
 #include "../../../extern/opn/ym3438.h"
 #include "sound/ymfm/ymfm_opn.h"
 
+#include <initializer_list>
+
 #include "ay.h"
 
 #define PLEASE_HELP_ME(_targetChan,blk) \
@@ -203,12 +205,29 @@ class DivPlatformOPN: public DivPlatformFMBase {
       OPN_CH_FM_DAC,
       OPN_CH_CSM
     };
+    
+    struct OPNChannelDef {
+      OPNChannelType type;
+      signed char subIndex;
+      
+      OPNChannelDef(OPNChannelType t, signed char sub):
+        type(t),
+        subIndex(sub) {}
+    };
 
     // shared channels
     OPNChannel chan[20];
+    OPNChannel adpcmAChan[6];
+    OPNChannel adpcmBChan[1];
+    OPNChannel csmChanActual[1];
     DivDispatchOscBuffer* oscBuf[20];
     bool isMuted[20];
-  
+
+    // ExtCh mode
+    OPNOpChannel opChan[4];
+    bool isOpMuted[4];
+
+    // OPN/OPNA/OPNB
     DivPlatformAY8910* ay;
 
     // channel definitions
@@ -226,7 +245,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned char lastExtChPan;
     unsigned short ssgVol;
     unsigned short fmVol;
-    bool extSys, fbAllOps;
+    bool extSys, fbAllOps, isMono;
     unsigned char useCombo;
 
     DivConfig ayFlags;
@@ -235,61 +254,84 @@ class DivPlatformOPN: public DivPlatformFMBase {
 
     friend void putDispatchChip(void*,int);
     friend void putDispatchChan(void*,int,int);
-    DivPlatformOPN(int ext, int psg, int adpcmA, int adpcmB, int chanCount, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool isExtSys=false, unsigned char cc=255):
+
+    DivPlatformOPN(const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false):
       DivPlatformFMBase(),
-      extChanOffs(ext),
-      psgChanOffs(psg),
-      adpcmAChanOffs(adpcmA),
-      adpcmBChanOffs(adpcmB),
-      chanNum(chanCount),
       fmFreqBase(f),
       fmDivBase(d),
       ayDiv(a),
-      csmChan(cc),
       lfoValue(0),
       lastExtChPan(3),
       ssgVol(128),
       fmVol(256),
-      extSys(isExtSys),
+      extSys(false),
       fbAllOps(false),
-      useCombo(0) {}
-    virtual ~DivPlatformOPN() {}
-  public:
-    void setCombo(unsigned char combo) {
-      useCombo=combo;
-    }
-    unsigned int getMaxFreq(int ch);
-    virtual int mapVelocity(int ch, float vel) {
-      if (ch==csmChan) return vel*127.0;
-      if (ch==adpcmBChanOffs) return vel*255.0;
-      if (ch>=adpcmAChanOffs) {
-        if (vel==0) return 0;
-        if (vel>=1.0) return 31;
-        return CLAMP(round(32.0-(56.0-log2(vel*127.0)*8.0)),0,31);
-      }
-      if (ch>=psgChanOffs) return round(15.0*pow(vel,0.33));
-      return DivPlatformFMBase::mapVelocity(ch,vel);
-    }
-    virtual float getGain(int ch, int vol) {
-      if (extSys) {
-        if (ch>=extChanOffs+4) {
-          ch-=4;
-        } else if (ch>=extChanOffs) {
-          ch=extChanOffs;
+      isMono(mono),
+      useCombo(0) {
+      // these are temporary and will be removed once I get everything else working.
+      bool foundExt=false;
+      bool foundPSG=false;
+      bool foundA=false;
+      bool foundB=false;
+      bool foundCSM=false;
+
+      int index=0;
+      for (const OPNChannelDef& i: chDef) {
+        chTypes[index]=i.type;
+        switch (chTypes[index]) {
+          case OPN_CH_EXTCH:
+            if (!foundExt) {
+              extChanOffs=index;
+              foundExt=true;
+              extSys=true;
+            }
+            break;
+          case OPN_CH_PSG:
+            if (!foundPSG) {
+              psgChanOffs=index;
+              foundPSG=true;
+            }
+            break;
+          case OPN_CH_ADPCM_A:
+            if (!foundA) {
+              adpcmAChanOffs=index;
+              foundA=true;
+            }
+            break;
+          case OPN_CH_ADPCM_B:
+            if (!foundB) {
+              adpcmBChanOffs=index;
+              foundB=true;
+            }
+            break;
+          case OPN_CH_CSM:
+            if (!foundCSM) {
+              csmChan=index;
+              foundCSM=true;
+            }
+            break;
+          default:
+            break;
         }
+        chSubIndexes[index++]=i.subIndex;
       }
-      if (vol==0) return 0;
-      if (ch==csmChan) return 1;
-      if (ch==adpcmBChanOffs) return (float)vol/255.0;
-      if (ch>=adpcmAChanOffs) {
-        return 1.0/pow(10.0,(float)(31-vol)*0.75/20.0);
-      }
-      if (ch>=psgChanOffs) {
-        return 1.0/pow(10.0,(float)(15-vol)*1.5/20.0);
-      }
-      return DivPlatformFMBase::getGain(ch,vol);
+
+      chanNum=index;
     }
 
+    virtual ~DivPlatformOPN() {}
+  public:
+    void setCombo(unsigned char combo);
+    unsigned int getMaxFreq(int ch);
+    int mapVelocity(int ch, float vel);
+    float getGain(int ch, int vol);
+    SharedChannel* getChanState(int chan);
+    DivMacroInt* getChanMacroInt(int ch);
+    unsigned short getPan(int chan);
+    bool keyOffAffectsArp(int ch);
+    bool keyOffAffectsPorta(int ch);
+    void poke(unsigned int addr, unsigned short val);
+    void poke(std::vector<DivRegWrite>& wlist);
 };
 
 #endif

@@ -78,12 +78,8 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     int dispatch(DivCommand c);
-    SharedChannel* getChanState(int chan);
-    DivMacroInt* getChanMacroInt(int ch);
-    virtual unsigned short getPan(int chan);
     DivSamplePos getSamplePos(int ch);
     DivDispatchOscBuffer* getOscBuffer(int chan);
-    virtual int mapVelocity(int ch, float vel);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();
     void softReset();
@@ -93,8 +89,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void muteChannel(int ch, bool mute);
     int getOutputCount();
     void setYMFM(unsigned char use);
-    bool keyOffAffectsArp(int ch);
-    bool keyOffAffectsPorta(int ch);
     float getPostAmp();
     void toggleRegisterDump(bool enable);
     void setFlags(const DivConfig& flags);
@@ -103,12 +97,22 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void notifyPitchTable(int sample=-1);
     void setSoftPCM(bool value);
     int getPortaFloor(int ch);
-    void poke(unsigned int addr, unsigned short val);
-    void poke(std::vector<DivRegWrite>& wlist);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformGenesis():
-      DivPlatformOPN(2, 6, 6, 6, 6, 9437184.0, 72, 32, false, 7) {}
+    DivPlatformGenesis(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_FM,     2},
+      {OPN_CH_FM,     3},
+      {OPN_CH_FM,     4},
+      {OPN_CH_FM_DAC, 5},
+      {OPN_CH_FM_DAC, 6},
+      {OPN_CH_CSM,    7}
+    }):
+      DivPlatformOPN(
+        chDef,
+        9437184.0, 72, 32
+      ) {}
     ~DivPlatformGenesis();
 };
 #endif

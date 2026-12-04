@@ -818,31 +818,6 @@ void DivPlatformGenesisExt::forceIns() {
   }
 }
 
-SharedChannel* DivPlatformGenesisExt::getChanState(int ch) {
-  if (ch>=6) return &chan[ch-3];
-  if (ch>=2) return &opChan[ch-2];
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformGenesisExt::getChanMacroInt(int ch) {
-  if (ch>=6) return &chan[ch-3].std;
-  if (ch>=2) return &opChan[ch-2].std;
-  return &chan[ch].std;
-}
-
-unsigned short DivPlatformGenesisExt::getPan(int ch) {
-  if (ch==4+csmChan) return 0;
-  if (ch>=4+extChanOffs) return DivPlatformGenesis::getPan(ch-3);
-  if (ch>=extChanOffs) {
-    if (extMode) {
-      return ((lastExtChPan&2)<<7)|(lastExtChPan&1);
-    } else {
-      return DivPlatformGenesis::getPan(extChanOffs);
-    }
-  }
-  return DivPlatformGenesis::getPan(ch);
-}
-
 DivDispatchOscBuffer* DivPlatformGenesisExt::getOscBuffer(int ch) {
   if (ch>=6) return oscBuf[ch-3];
   if (ch<3) return oscBuf[ch];
@@ -870,14 +845,6 @@ void DivPlatformGenesisExt::reset() {
   // channel 3 mode
   immWrite(0x27,0x40);
   extMode=true;
-}
-
-bool DivPlatformGenesisExt::keyOffAffectsArp(int ch) {
-  return (ch>8);
-}
-
-bool DivPlatformGenesisExt::keyOffAffectsPorta(int ch) {
-  return (ch>8);
 }
 
 void DivPlatformGenesisExt::notifyInsChange(int ins) {

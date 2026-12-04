@@ -1762,20 +1762,6 @@ void DivPlatformYM2610B::forceIns() {
   ay->getRegisterWrites().clear();
 }
 
-SharedChannel* DivPlatformYM2610B::getChanState(int ch) {
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2610B::getChanMacroInt(int ch) {
-  if (ch>=psgChanOffs && ch<adpcmAChanOffs) return ay->getChanMacroInt(ch-psgChanOffs);
-  return &chan[ch].std;
-}
-
-unsigned short DivPlatformYM2610B::getPan(int ch) {
-  if (ch>=psgChanOffs && ch<adpcmAChanOffs) return 0;
-  return ((chan[ch].pan&2)<<7)|(chan[ch].pan&1);
-}
-
 DivDispatchOscBuffer* DivPlatformYM2610B::getOscBuffer(int ch) {
   return oscBuf[ch];
 }
@@ -1786,14 +1772,6 @@ unsigned char* DivPlatformYM2610B::getRegisterPool() {
 
 int DivPlatformYM2610B::getRegisterPoolSize() {
   return 512;
-}
-
-void DivPlatformYM2610B::poke(unsigned int addr, unsigned short val) {
-  immWrite(addr,val);
-}
-
-void DivPlatformYM2610B::poke(std::vector<DivRegWrite>& wlist) {
-  for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
 }
 
 void DivPlatformYM2610B::reset() {
@@ -1851,10 +1829,6 @@ void DivPlatformYM2610B::reset() {
 
 int DivPlatformYM2610B::getOutputCount() {
   return 2;
-}
-
-bool DivPlatformYM2610B::keyOffAffectsArp(int ch) {
-  return (ch>=psgChanOffs);
 }
 
 void DivPlatformYM2610B::notifyInsChange(int ins) {

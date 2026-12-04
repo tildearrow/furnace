@@ -741,18 +741,6 @@ void DivPlatformYM2203Ext::forceIns() {
   }
 }
 
-SharedChannel* DivPlatformYM2203Ext::getChanState(int ch) {
-  if (ch>=6) return &chan[ch-3];
-  if (ch>=2) return &opChan[ch-2];
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2203Ext::getChanMacroInt(int ch) {
-  if (ch>=(6+isCSM)) return ay->getChanMacroInt(ch-(6+isCSM));
-  if (ch>=2) return &opChan[ch-2].std;
-  return &chan[ch].std;
-}
-
 DivDispatchOscBuffer* DivPlatformYM2203Ext::getOscBuffer(int ch) {
   if (ch>=6) return oscBuf[ch-3];
   if (ch<3) return oscBuf[ch];
@@ -778,10 +766,6 @@ void DivPlatformYM2203Ext::reset() {
   // channel 2 mode
   immWrite(0x27,0x40);
   extMode=true;
-}
-
-bool DivPlatformYM2203Ext::keyOffAffectsArp(int ch) {
-  return (ch>8);
 }
 
 void DivPlatformYM2203Ext::notifyInsChange(int ins) {

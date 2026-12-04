@@ -89,9 +89,6 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     int dispatch(DivCommand c);
-    SharedChannel* getChanState(int chan);
-    DivMacroInt* getChanMacroInt(int ch);
-    virtual unsigned short getPan(int chan);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();
@@ -101,13 +98,10 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
     int getOutputCount();
-    bool keyOffAffectsArp(int ch);
     void notifyInsChange(int ins);
     virtual void notifyInsDeletion(void* ins);
     void notifyPitchTable(int sample=-1);
     void setSkipRegisterWrites(bool val);
-    void poke(unsigned int addr, unsigned short val);
-    void poke(std::vector<DivRegWrite>& wlist);
     const char** getRegisterSheet();
     const void* getSampleMem(int index);
     size_t getSampleMemCapacity(int index);
@@ -119,7 +113,24 @@ class DivPlatformYM2608: public DivPlatformOPN {
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void setCSM(bool isCSM);
     void quit();
-    DivPlatformYM2608();
+    DivPlatformYM2608(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,      0},
+      {OPN_CH_FM,      1},
+      {OPN_CH_FM,      2},
+      {OPN_CH_FM,      3},
+      {OPN_CH_FM,      4},
+      {OPN_CH_FM,      5},
+      {OPN_CH_PSG,     0},
+      {OPN_CH_PSG,     1},
+      {OPN_CH_PSG,     2},
+      {OPN_CH_ADPCM_A, 0},
+      {OPN_CH_ADPCM_A, 1},
+      {OPN_CH_ADPCM_A, 2},
+      {OPN_CH_ADPCM_A, 3},
+      {OPN_CH_ADPCM_A, 4},
+      {OPN_CH_ADPCM_A, 5},
+      {OPN_CH_ADPCM_B, 0}
+    });
     ~DivPlatformYM2608();
 };
 #endif

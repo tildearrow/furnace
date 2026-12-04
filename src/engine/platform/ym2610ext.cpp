@@ -802,32 +802,6 @@ void DivPlatformYM2610Ext::forceIns() {
   }
 }
 
-SharedChannel* DivPlatformYM2610Ext::getChanState(int ch) {
-  if (ch>=(extChanOffs+4)) return &chan[ch-3];
-  if (ch>=extChanOffs) return &opChan[ch-extChanOffs];
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2610Ext::getChanMacroInt(int ch) {
-  if (ch>=(psgChanOffs+3) && ch<(adpcmAChanOffs+3)) return ay->getChanMacroInt(ch-psgChanOffs-3);
-  if (ch>=(extChanOffs+4)) return &chan[ch-3].std;
-  if (ch>=extChanOffs) return &opChan[ch-extChanOffs].std;
-  return &chan[ch].std;
-}
-
-unsigned short DivPlatformYM2610Ext::getPan(int ch) {
-  if (ch==4+csmChan) return 0;
-  if (ch>=4+extChanOffs) return DivPlatformYM2610::getPan(ch-3);
-  if (ch>=extChanOffs) {
-    if (extMode) {
-      return ((lastExtChPan&2)<<7)|(lastExtChPan&1);
-    } else {
-      return DivPlatformYM2610::getPan(extChanOffs);
-    }
-  }
-  return DivPlatformYM2610::getPan(ch);
-}
-
 DivDispatchOscBuffer* DivPlatformYM2610Ext::getOscBuffer(int ch) {
   if (ch>=(extChanOffs+4)) return oscBuf[ch-3];
   if (ch<(extChanOffs+1)) return oscBuf[ch];
@@ -855,10 +829,6 @@ void DivPlatformYM2610Ext::reset() {
   // channel 2 mode
   immWrite(0x27,0x40);
   extMode=true;
-}
-
-bool DivPlatformYM2610Ext::keyOffAffectsArp(int ch) {
-  return (ch>=(psgChanOffs+3));
 }
 
 void DivPlatformYM2610Ext::notifyInsChange(int ins) {

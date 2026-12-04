@@ -65,8 +65,6 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     int dispatch(DivCommand c);
-    SharedChannel* getChanState(int chan);
-    DivMacroInt* getChanMacroInt(int ch);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();
@@ -76,19 +74,26 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void tick(bool sysTick=true);
     void muteChannel(int ch, bool mute);
     int getOutputCount();
-    bool keyOffAffectsArp(int ch);
     void notifyInsChange(int ins);
     virtual void notifyInsDeletion(void* ins);
     void notifyPitchTable(int sample=-1);
     void setSkipRegisterWrites(bool val);
-    void poke(unsigned int addr, unsigned short val);
-    void poke(std::vector<DivRegWrite>& wlist);
     const char** getRegisterSheet();
     void setFlags(const DivConfig& flags);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformYM2203():
-      DivPlatformOPN(2, 3, 6, 6, 6, 4720270.0, 36, 16, false, 6),
+    DivPlatformYM2203(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_FM,     2},
+      {OPN_CH_PSG,    0},
+      {OPN_CH_PSG,    1},
+      {OPN_CH_PSG,    2},
+    }):
+      DivPlatformOPN(
+        chDef,
+        4720270.0, 36, 16, true
+      ),
       prescale(0x2d),
       isCSM(0) {}
     ~DivPlatformYM2203();

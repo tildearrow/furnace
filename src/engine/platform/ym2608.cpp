@@ -1770,20 +1770,6 @@ void DivPlatformYM2608::forceIns() {
   ay->getRegisterWrites().clear();
 }
 
-SharedChannel* DivPlatformYM2608::getChanState(int ch) {
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2608::getChanMacroInt(int ch) {
-  if (ch>=(6+isCSM) && ch<(9+isCSM)) return ay->getChanMacroInt(ch-(6+isCSM));
-  return &chan[ch].std;
-}
-
-unsigned short DivPlatformYM2608::getPan(int ch) {
-  if (ch>=psgChanOffs && ch<adpcmAChanOffs) return 0;
-  return ((chan[ch].pan&2)<<7)|(chan[ch].pan&1);
-}
-
 DivDispatchOscBuffer* DivPlatformYM2608::getOscBuffer(int ch) {
   return oscBuf[ch];
 }
@@ -1794,14 +1780,6 @@ unsigned char* DivPlatformYM2608::getRegisterPool() {
 
 int DivPlatformYM2608::getRegisterPoolSize() {
   return 512;
-}
-
-void DivPlatformYM2608::poke(unsigned int addr, unsigned short val) {
-  immWrite(addr,val);
-}
-
-void DivPlatformYM2608::poke(std::vector<DivRegWrite>& wlist) {
-  for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
 }
 
 void DivPlatformYM2608::softReset() {
@@ -1951,10 +1929,6 @@ void DivPlatformYM2608::reset() {
 
 int DivPlatformYM2608::getOutputCount() {
   return 2;
-}
-
-bool DivPlatformYM2608::keyOffAffectsArp(int ch) {
-  return (ch>5);
 }
 
 void DivPlatformYM2608::notifyInsChange(int ins) {
@@ -2175,8 +2149,11 @@ void DivPlatformYM2608::quit() {
 }
 
 // initialization of important arrays
-DivPlatformYM2608::DivPlatformYM2608():
-  DivPlatformOPN(2, 6, 9, 15, 16, 9437184.0, 72, 32, false, 16),
+DivPlatformYM2608::DivPlatformYM2608(const std::initializer_list<OPNChannelDef>& chDef):
+  DivPlatformOPN(
+    chDef,
+    9437184.0, 72, 32
+  ),
   prescale(0x2d),
   isCSM(0) {
   sampleOffB=new unsigned int[32768];

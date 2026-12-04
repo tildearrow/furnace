@@ -1259,15 +1259,6 @@ void DivPlatformYM2203::forceIns() {
   ay->getRegisterWrites().clear();
 }
 
-SharedChannel* DivPlatformYM2203::getChanState(int ch) {
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2203::getChanMacroInt(int ch) {
-  if (ch>=(3+isCSM)) return ay->getChanMacroInt(ch-(3+isCSM));
-  return &chan[ch].std;
-}
-
 DivDispatchOscBuffer* DivPlatformYM2203::getOscBuffer(int ch) {
   return oscBuf[ch];
 }
@@ -1278,14 +1269,6 @@ unsigned char* DivPlatformYM2203::getRegisterPool() {
 
 int DivPlatformYM2203::getRegisterPoolSize() {
   return 256;
-}
-
-void DivPlatformYM2203::poke(unsigned int addr, unsigned short val) {
-  immWrite(addr,val);
-}
-
-void DivPlatformYM2203::poke(std::vector<DivRegWrite>& wlist) {
-  for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
 }
 
 void DivPlatformYM2203::softReset() {
@@ -1392,10 +1375,6 @@ void DivPlatformYM2203::reset() {
 
 int DivPlatformYM2203::getOutputCount() {
   return 1;
-}
-
-bool DivPlatformYM2203::keyOffAffectsArp(int ch) {
-  return (ch>2);
 }
 
 void DivPlatformYM2203::notifyInsChange(int ins) {

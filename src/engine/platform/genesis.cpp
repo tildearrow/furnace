@@ -1670,19 +1670,6 @@ void DivPlatformGenesis::toggleRegisterDump(bool enable) {
   DivDispatch::toggleRegisterDump(enable);
 }
 
-SharedChannel* DivPlatformGenesis::getChanState(int ch) {
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformGenesis::getChanMacroInt(int ch) {
-  return &chan[ch].std;
-}
-
-unsigned short DivPlatformGenesis::getPan(int ch) {
-  if (ch>5) ch=5;
-  return ((chan[ch].pan&2)<<7)|(chan[ch].pan&1);
-}
-
 DivSamplePos DivPlatformGenesis::getSamplePos(int ch) {
   if (!chan[5].dacMode) return DivSamplePos();
   if (ch<5) return DivSamplePos();
@@ -1696,12 +1683,6 @@ DivSamplePos DivPlatformGenesis::getSamplePos(int ch) {
 
 DivDispatchOscBuffer* DivPlatformGenesis::getOscBuffer(int ch) {
   return oscBuf[ch];
-}
-
-int DivPlatformGenesis::mapVelocity(int ch, float vel) {
-  if (ch==csmChan) return DivPlatformOPN::mapVelocity(ch,vel);
-  if (ch>5) return DivPlatformOPN::mapVelocity(5,vel);
-  return DivPlatformOPN::mapVelocity(ch,vel);
 }
 
 unsigned char* DivPlatformGenesis::getRegisterPool() {
@@ -1845,14 +1826,6 @@ int DivPlatformGenesis::getOutputCount() {
   return 2;
 }
 
-bool DivPlatformGenesis::keyOffAffectsArp(int ch) {
-  return (ch>5);
-}
-
-bool DivPlatformGenesis::keyOffAffectsPorta(int ch) {
-  return (ch>5);
-}
-
 void DivPlatformGenesis::notifyInsChange(int ins) {
   for (int i=0; i<10; i++) {
     if (chan[i].ins==ins) {
@@ -1870,14 +1843,6 @@ void DivPlatformGenesis::notifyInsDeletion(void* ins) {
 void DivPlatformGenesis::notifyPitchTable(int sample) {
   csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
   samplePitchTable.update<OPNChannel>(chan,10,parent->song.tuning,1,1,0x3ffff,false,parent->song.compatFlags.linearPitch,sample);
-}
-
-void DivPlatformGenesis::poke(unsigned int addr, unsigned short val) {
-  immWrite(addr,val);
-}
-
-void DivPlatformGenesis::poke(std::vector<DivRegWrite>& wlist) {
-  for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
 }
 
 int DivPlatformGenesis::getPortaFloor(int ch) {
