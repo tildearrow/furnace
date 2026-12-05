@@ -28,14 +28,6 @@ extern "C" {
 
 class DivPlatformGenesis: public DivPlatformOPN {
   protected:
-    const unsigned short chanOffs[6]={
-      0x00, 0x01, 0x02, 0x100, 0x101, 0x102
-    };
-
-    const unsigned char konOffs[6]={
-      0, 1, 2, 4, 5, 6
-    };
-
     ym3438_t fm;
     fmopn2_t fm_276;
 

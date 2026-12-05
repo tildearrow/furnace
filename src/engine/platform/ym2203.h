@@ -28,14 +28,6 @@ extern "C" {
 
 class DivPlatformYM2203: public DivPlatformOPN {
   protected:
-    const unsigned short chanOffs[3]={
-      0x00, 0x01, 0x02
-    };
-
-    const unsigned char konOffs[3]={
-      0, 1, 2
-    };
-
     ym3438_t fm_nuked;
     ymfm::ym2203* fm;
     ymfm::ym2203::output_data fmout;

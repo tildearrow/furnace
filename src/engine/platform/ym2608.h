@@ -36,14 +36,6 @@ class DivYM2608Interface: public DivOPNInterface {
 
 class DivPlatformYM2608: public DivPlatformOPN {
   protected:
-    const unsigned short chanOffs[6]={
-      0x00, 0x01, 0x02, 0x100, 0x101, 0x102
-    };
-
-    const unsigned char konOffs[6]={
-      0, 1, 2, 4, 5, 6
-    };
-
     ym3438_t fm_nuked;
     ymfm::ym2608* fm;
     ymfm::ym2608::output_data fmout;

@@ -24,14 +24,6 @@
 
 class DivPlatformYM2610: public DivPlatformYM2610Base {
   protected:
-    const unsigned short chanOffs[4]={
-      0x01, 0x02, 0x101, 0x102
-    };
-
-    const unsigned char konOffs[4]={
-      1, 2, 5, 6
-    };
-
     const unsigned char bchOffs[4]={
       1, 2, 4, 5
     };

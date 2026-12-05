@@ -137,6 +137,16 @@ class DivPlatformOPN: public DivPlatformFMBase {
     const unsigned short ADDR_FB_ALG=0xb0;
     const unsigned short ADDR_LRAF=0xb4;
 
+    // channel base addresses
+    const unsigned short chanOffs[6]={
+      0x00, 0x01, 0x02, 0x100, 0x101, 0x102
+    };
+
+    // channel indexes for the key-on register
+    const unsigned char konOffs[6]={
+      0, 1, 2, 4, 5, 6
+    };
+
     // operator base addresses, in 0-2-1-3 order
     const unsigned short opOffs[4]={
       0x00, 0x04, 0x08, 0x0c
