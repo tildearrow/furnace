@@ -564,6 +564,82 @@ void FurnaceGUI::drawExportROM(bool onWindow) {
       }
       break;
     }
+    case DIV_ROM_LYNX: {
+      String lynxBaseLabel=romConfig.getString("baseLabel","lynxmus");
+      int lynxTickRate=romConfig.getInt("tickRate",0);
+      int lynxFormat=romConfig.getInt("format",0);
+      bool lynxLoop=romConfig.getBool("loop",true);
+      bool lynxAllSongs=romConfig.getBool("allSubSongs",true);
+      int lynxChannels=romConfig.getInt("channels",15)&15;
+      int sysToExport=romConfig.getInt("sysToExport",-1);
+
+      if (ImGui::RadioButton(_("assembly with player (ca65/cc65)"),lynxFormat==0)) {
+        lynxFormat=0;
+        altered=true;
+      }
+      if (ImGui::RadioButton(_("assembly, data only"),lynxFormat==1)) {
+        lynxFormat=1;
+        altered=true;
+      }
+      if (ImGui::InputText(_("base label name"),&lynxBaseLabel)) {
+        altered=true;
+      }
+      if (ImGui::InputInt(_("Tick Rate (Hz, 0 = song rate)"),&lynxTickRate,1,10)) {
+        if (lynxTickRate<0) lynxTickRate=0;
+        if (lynxTickRate>1000) lynxTickRate=1000;
+        altered=true;
+      }
+      if (ImGui::Checkbox(_("loop"),&lynxLoop)) {
+        altered=true;
+      }
+      if (ImGui::Checkbox(_("export all subsongs"),&lynxAllSongs)) {
+        altered=true;
+      }
+
+      ImGui::Text(_("music channels:"));
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s",_("channels left out are never touched by the player,\nso they can be used for sound effects."));
+      }
+      for (int i=0; i<4; i++) {
+        bool chOn=(lynxChannels&(1<<i))!=0;
+        if (i>0) ImGui::SameLine();
+        if (ImGui::Checkbox(fmt::sprintf("%d##_LYNXCH%d",i+1,i).c_str(),&chOn)) {
+          if (chOn) {
+            lynxChannels|=(1<<i);
+          } else {
+            lynxChannels&=~(1<<i);
+          }
+          // at least one channel
+          if (lynxChannels==0) lynxChannels=(1<<i);
+          altered=true;
+        }
+      }
+
+      ImGui::Text(_("chip to export:"));
+      if (ImGui::RadioButton(_("first Lynx chip##_SYSVAUTO"),sysToExport<0)) {
+        sysToExport=-1;
+        altered=true;
+      }
+      for (int i=0; i<e->song.systemLen; i++) {
+        DivSystem sys=e->song.system[i];
+        ImGui::BeginDisabled(sys!=DIV_SYSTEM_LYNX);
+        if (ImGui::RadioButton(fmt::sprintf("%d. %s##_SYSV%d",i+1,getSystemName(sys),i).c_str(),sysToExport==i)) {
+          sysToExport=i;
+          altered=true;
+        }
+        ImGui::EndDisabled();
+      }
+      if (altered) {
+        romConfig.set("baseLabel",lynxBaseLabel);
+        romConfig.set("tickRate",lynxTickRate);
+        romConfig.set("format",lynxFormat);
+        romConfig.set("loop",lynxLoop);
+        romConfig.set("allSubSongs",lynxAllSongs);
+        romConfig.set("channels",lynxChannels);
+        romConfig.set("sysToExport",sysToExport);
+      }
+      break;
+    }
     case DIV_ROM_ABSTRACT:
       ImGui::TextWrapped("%s",_("select a target from the menu at the top of this dialog."));
       break;
