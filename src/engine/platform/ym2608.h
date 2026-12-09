@@ -54,23 +54,17 @@ class DivPlatformYM2608: public DivPlatformOPN {
     unsigned char* adpcmBMem;
     size_t adpcmBMemLen;
     DivYM2608Interface iface;
-    unsigned int* sampleOffB;
-    bool* sampleLoaded;
   
     unsigned char writeRSSOff, writeRSSOn;
     int globalRSSVolume;
 
-    bool extMode, noExtMacros, sharedExtBlock;
     unsigned char prescale, nukedMult, memConfig;
 
     DivMemoryComposition memCompo;
   
     double NOTE_OPNB(int ch, int note);
-    double NOTE_ADPCMB(int note);
 
     friend void putDispatchChip(void*,int);
-
-    inline void commitState(int ch, DivInstrument* ins);
 
     void acquire_combo(short** buf, size_t len);
     void acquire_ymfm(short** buf, size_t len);
@@ -80,7 +74,6 @@ class DivPlatformYM2608: public DivPlatformOPN {
     unsigned char isCSM;
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    int dispatch(DivCommand c);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();

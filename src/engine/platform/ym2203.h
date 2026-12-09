@@ -41,12 +41,9 @@ class DivPlatformYM2203: public DivPlatformOPN {
     bool lastSH2;
     bool lastS;
 
-    bool extMode, noExtMacros, sharedExtBlock;
     unsigned char prescale, nukedMult;
 
     friend void putDispatchChip(void*,int);
-
-    inline void commitState(int ch, DivInstrument* ins);
 
     void acquire_combo(short** buf, size_t len);
     void acquire_ymfm(short** buf, size_t len);
@@ -56,7 +53,6 @@ class DivPlatformYM2203: public DivPlatformOPN {
     unsigned char isCSM;
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    int dispatch(DivCommand c);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();

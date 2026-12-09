@@ -26,8 +26,6 @@ class DivPlatformYM2610B: public DivPlatformYM2610Base {
   protected:
     friend void putDispatchChip(void*,int);
 
-    void commitState(int ch, DivInstrument* ins);
-
     void acquire_combo(short** buf, size_t len);
     void acquire_ymfm(short** buf, size_t len);
     void acquire_lle(short** buf, size_t len);
@@ -35,7 +33,6 @@ class DivPlatformYM2610B: public DivPlatformYM2610Base {
   public:
     unsigned char isCSM;
     void acquire(short** buf, size_t len);
-    int dispatch(DivCommand c);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
     int getRegisterPoolSize();

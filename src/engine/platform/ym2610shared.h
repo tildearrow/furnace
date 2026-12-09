@@ -68,16 +68,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     size_t adpcmBMemLen;
     DivYM2610Interface iface;
 
-    unsigned int* sampleOffA;
-    unsigned int* sampleOffB;
-
-    bool extMode, noExtMacros, sharedExtBlock;
-
-    bool* sampleLoaded[2];
-
-    unsigned char writeADPCMAOff, writeADPCMAOn;
-    int globalADPCMAVolume;
-
     DivMemoryComposition memCompoA;
     DivMemoryComposition memCompoB;
 
@@ -94,13 +84,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       }
       // FM
       return NOTE_FNUM_BLOCK(note,11,chan[ch].state.block);
-    }
-    double NOTE_ADPCMB(int note) {
-      if (chan[adpcmBChanOffs].sample>=0 && chan[adpcmBChanOffs].sample<parent->song.sampleLen) {
-        double off=65535.0*(double)(parent->getSample(chan[adpcmBChanOffs].sample)->centerRate)/parent->getCenterRate();
-        return parent->calcBaseFreq((double)chipClock/144,off,note,false);
-      }
-      return 0;
     }
 
   public:
@@ -412,16 +395,8 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
 
     DivPlatformYM2610Base(const std::initializer_list<OPNChannelDef>& chDef):
       DivPlatformOPN(chDef,9437184.0, 72, 32) {
-      sampleOffA=new unsigned int[32768];
-      sampleOffB=new unsigned int[32768];
-      sampleLoaded[0]=new bool[32768];
-      sampleLoaded[1]=new bool[32768];
     }
     ~DivPlatformYM2610Base() {
-      delete[] sampleOffA;
-      delete[] sampleOffB;
-      delete[] sampleLoaded[0];
-      delete[] sampleLoaded[1];
     }
 };
 

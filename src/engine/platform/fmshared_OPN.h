@@ -232,6 +232,9 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannel csmChanActual[1];
     DivDispatchOscBuffer* oscBuf[20];
     bool isMuted[20];
+    bool isPSGMuted[3];
+    bool isAMuted[6];
+    bool isBMuted[1];
 
     // ExtCh mode
     OPNOpChannel opChan[4];
@@ -239,6 +242,13 @@ class DivPlatformOPN: public DivPlatformFMBase {
 
     // OPN/OPNA/OPNB
     DivPlatformAY8910* ay;
+
+    // ADPCM
+    unsigned int* sampleOffA;
+    unsigned int* sampleOffB;
+    bool* sampleLoaded[2];
+    unsigned char writeADPCMAOff, writeADPCMAOn;
+    int globalADPCMAVolume;
 
     // channel definitions
     OPNChannelType chTypes[20];
@@ -255,7 +265,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned char lastExtChPan;
     unsigned short ssgVol;
     unsigned short fmVol;
-    bool extSys, fbAllOps, isMono;
+    bool extSys, extMode, noExtMacros, sharedExtBlock;
+    bool fbAllOps, isMono, isRSS;
     unsigned char useCombo;
 
     DivConfig ayFlags;
@@ -265,7 +276,10 @@ class DivPlatformOPN: public DivPlatformFMBase {
     friend void putDispatchChip(void*,int);
     friend void putDispatchChan(void*,int,int);
 
-    DivPlatformOPN(const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false):
+    double NOTE_ADPCMB(int note);
+    double NOTE_ADPCMB2(int note);
+
+    DivPlatformOPN(const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false, bool rss=false):
       DivPlatformFMBase(),
       fmFreqBase(f),
       fmDivBase(d),
@@ -275,9 +289,19 @@ class DivPlatformOPN: public DivPlatformFMBase {
       ssgVol(128),
       fmVol(256),
       extSys(false),
+      extMode(false),
+      noExtMacros(false),
+      sharedExtBlock(false),
       fbAllOps(false),
       isMono(mono),
+      isRSS(rss),
       useCombo(0) {
+      // ADPCM-related
+      sampleOffA=new unsigned int[32768];
+      sampleOffB=new unsigned int[32768];
+      sampleLoaded[0]=new bool[32768];
+      sampleLoaded[1]=new bool[32768];
+
       // these are temporary and will be removed once I get everything else working.
       bool foundExt=false;
       bool foundPSG=false;
@@ -329,8 +353,26 @@ class DivPlatformOPN: public DivPlatformFMBase {
       chanNum=index;
     }
 
-    virtual ~DivPlatformOPN() {}
+    void commitState(int ch, DivInstrument* ins);
+    void commitStateExt(int ch, DivInstrument* ins);
+
+    int dispatchFM(DivCommand c);
+    int dispatchOp(DivCommand c);
+    int dispatchSSG(DivCommand c);
+    int dispatchFMDAC(DivCommand c);
+    int dispatchADPCMA(DivCommand c);
+    int dispatchADPCMB(DivCommand c);
+    int dispatchCSM(DivCommand c);
+
+    virtual ~DivPlatformOPN() {
+      delete[] sampleOffA;
+      delete[] sampleOffB;
+      delete[] sampleLoaded[0];
+      delete[] sampleLoaded[1];
+    }
   public:
+    //void tick(bool sysTick=true);
+    int dispatch(DivCommand c);
     void setCombo(unsigned char combo);
     unsigned int getMaxFreq(int ch);
     int mapVelocity(int ch, float vel);

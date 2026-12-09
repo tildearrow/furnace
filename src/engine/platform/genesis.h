@@ -39,7 +39,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
 
     int softPCMTimer;
 
-    bool extMode, softPCM, noExtMacros, sharedExtBlock, canWriteDAC, msw;
+    bool softPCM, canWriteDAC, msw;
     unsigned char useYMFM;
     unsigned char chipType;
     short dacWrite;
@@ -58,7 +58,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     friend void putDispatchChan(void*,int,int);
 
     inline void processDAC(int iRate);
-    inline void commitState(int ch, DivInstrument* ins);
     inline void acquire276OscSub(int h);
     void acquire_nuked(short** buf, size_t len);
     void acquire_nuked276(short** buf, size_t len);
@@ -69,7 +68,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
   public:
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    int dispatch(DivCommand c);
     DivSamplePos getSamplePos(int ch);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     unsigned char* getRegisterPool();
@@ -82,7 +80,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     int getOutputCount();
     void setYMFM(unsigned char use);
     float getPostAmp();
-    void toggleRegisterDump(bool enable);
     void setFlags(const DivConfig& flags);
     void notifyInsChange(int ins);
     virtual void notifyInsDeletion(void* ins);
