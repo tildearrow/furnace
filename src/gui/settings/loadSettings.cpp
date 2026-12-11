@@ -528,7 +528,7 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
   clampSetting(settings.opn1CoreRender,0,2);
   clampSetting(settings.opnaCoreRender,0,2);
   clampSetting(settings.opnbCoreRender,0,2);
-  clampSetting(settings.opl2CoreRender,0,2);
+  clampSetting(settings.opl2CoreRender,0,4);
   clampSetting(settings.opl3CoreRender,0,2);
   clampSetting(settings.opl4CoreRender,0,1);
   clampSetting(settings.esfmCoreRender,0,1);
