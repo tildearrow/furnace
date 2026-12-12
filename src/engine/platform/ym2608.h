@@ -58,11 +58,9 @@ class DivPlatformYM2608: public DivPlatformOPN {
     unsigned char writeRSSOff, writeRSSOn;
     int globalRSSVolume;
 
-    unsigned char prescale, nukedMult, memConfig;
+    unsigned char prescale, nukedMult;
 
     DivMemoryComposition memCompo;
-  
-    double NOTE_OPNB(int ch, int note);
 
     friend void putDispatchChip(void*,int);
 

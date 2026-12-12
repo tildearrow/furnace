@@ -1070,30 +1070,38 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
       adpcmAChan[c.chan].macroInit(ins);
       if (!adpcmAChan[c.chan].std.vol.will) {
         adpcmAChan[c.chan].outVol=adpcmAChan[c.chan].vol;
-      }
-      if (c.value!=DIV_NOTE_NULL) adpcmAChan[c.chan].sample=ins->amiga.getSample(c.value);
-      if (adpcmAChan[c.chan].sample>=0 && adpcmAChan[c.chan].sample<parent->song.sampleLen) {
-        DivSample* s=parent->getSample(adpcmAChan[c.chan].sample);
-        immWrite(0x110+c.chan,(sampleOffA[adpcmAChan[c.chan].sample]>>8)&0xff);
-        immWrite(0x118+c.chan,sampleOffA[adpcmAChan[c.chan].sample]>>16);
-        int end=sampleOffA[adpcmAChan[c.chan].sample]+s->lengthA-1;
-        immWrite(0x120+c.chan,(end>>8)&0xff);
-        immWrite(0x128+c.chan,end>>16);
-        immWrite(0x108+c.chan,isMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
-        if (c.value!=DIV_NOTE_NULL) {
-          adpcmAChan[c.chan].note=c.value;
-          adpcmAChan[c.chan].baseFreq=0;
-          adpcmAChan[c.chan].freqChanged=true;
+        if (isRSS) {
+          immWrite(0x18+c.chan,isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
         }
+      }
+      if (isRSS) {
         adpcmAChan[c.chan].active=true;
         adpcmAChan[c.chan].keyOn=true;
       } else {
-        writeADPCMAOff|=(1<<(c.chan));
-        immWrite(0x110+c.chan,0);
-        immWrite(0x118+c.chan,0);
-        immWrite(0x120+c.chan,0);
-        immWrite(0x128+c.chan,0);
-        break;
+        if (c.value!=DIV_NOTE_NULL) adpcmAChan[c.chan].sample=ins->amiga.getSample(c.value);
+        if (adpcmAChan[c.chan].sample>=0 && adpcmAChan[c.chan].sample<parent->song.sampleLen) {
+          DivSample* s=parent->getSample(adpcmAChan[c.chan].sample);
+          immWrite(0x110+c.chan,(sampleOffA[adpcmAChan[c.chan].sample]>>8)&0xff);
+          immWrite(0x118+c.chan,sampleOffA[adpcmAChan[c.chan].sample]>>16);
+          int end=sampleOffA[adpcmAChan[c.chan].sample]+s->lengthA-1;
+          immWrite(0x120+c.chan,(end>>8)&0xff);
+          immWrite(0x128+c.chan,end>>16);
+          immWrite(0x108+c.chan,isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
+          if (c.value!=DIV_NOTE_NULL) {
+            adpcmAChan[c.chan].note=c.value;
+            adpcmAChan[c.chan].baseFreq=0;
+            adpcmAChan[c.chan].freqChanged=true;
+          }
+          adpcmAChan[c.chan].active=true;
+          adpcmAChan[c.chan].keyOn=true;
+        } else {
+          writeADPCMAOff|=(1<<(c.chan));
+          immWrite(0x110+c.chan,0);
+          immWrite(0x118+c.chan,0);
+          immWrite(0x120+c.chan,0);
+          immWrite(0x128+c.chan,0);
+          break;
+        }
       }
       break;
     }
@@ -1117,13 +1125,21 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
       if (!adpcmAChan[c.chan].std.vol.has) {
         adpcmAChan[c.chan].outVol=c.value;
       }
-      immWrite(0x108+(c.chan),isMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
+      if (isRSS) {
+        immWrite(0x18+(c.chan),isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
+      } else {
+        immWrite(0x108+(c.chan),isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
+      }
       break;
     }
     case DIV_CMD_ADPCMA_GLOBAL_VOLUME: {
       if (globalADPCMAVolume!=(c.value&0x3f)) {
         globalADPCMAVolume=c.value&0x3f;
-        immWrite(0x101,globalADPCMAVolume&0x3f);
+        if (isRSS) {
+          immWrite(0x11,globalADPCMAVolume&0x3f);
+        } else {
+          immWrite(0x101,globalADPCMAVolume&0x3f);
+        }
       }
       break;
     }
@@ -1143,7 +1159,7 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
       } else {
         adpcmAChan[c.chan].pan=(c.value2>0)|((c.value>0)<<1);
       }
-      immWrite(0x108+(c.chan),isMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
+      immWrite(0x108+(c.chan),isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
       break;
       break;
     }
@@ -1219,7 +1235,7 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
         int end=sampleOffB[adpcmBChan[c.chan].sample]+s->lengthB-1;
         immWrite(0x14,(end>>8)&0xff);
         immWrite(0x15,end>>16);
-        immWrite(0x11,isMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+        immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
         if (c.value!=DIV_NOTE_NULL) {
           adpcmBChan[c.chan].note=c.value;
           adpcmBChan[c.chan].rawFreq=c.value&DIV_NOTE_RAW_FLAG;
@@ -1281,7 +1297,7 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
       } else {
         adpcmBChan[c.chan].pan=(c.value2>0)|((c.value>0)<<1);
       }
-      immWrite(0x11,isMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+      immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
       break;
     }
     case DIV_CMD_PITCH: {
@@ -1532,20 +1548,20 @@ void DivPlatformOPN::commitStateExt(int ch, DivInstrument* ins) {
   int ordch=orderedOps[ch];
 
   if (opChan[ch].insChanged) {
-    chan[extChanOffs].state.alg=ins->fm.alg;
+    chan[2].state.alg=ins->fm.alg;
     if (ch==0 || fbAllOps) {
-      chan[extChanOffs].state.fb=ins->fm.fb;
+      chan[2].state.fb=ins->fm.fb;
     }
-    chan[extChanOffs].state.fms=ins->fm.fms;
-    chan[extChanOffs].state.ams=ins->fm.ams;
+    chan[2].state.fms=ins->fm.fms;
+    chan[2].state.ams=ins->fm.ams;
     opChan[ch].block=ins->fm.block;
     // for compatibility
-    chan[extChanOffs].state.block=ins->fm.block;
-    chan[extChanOffs].state.op[ordch]=ins->fm.op[ordch];
+    chan[2].state.block=ins->fm.block;
+    chan[2].state.op[ordch]=ins->fm.op[ordch];
   }
 
-  unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[ordch];
-  DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[ordch];
+  unsigned short baseAddr=chanOffs[2]|opOffs[ordch];
+  DivInstrumentFM::Operator& op=chan[2].state.op[ordch];
   // TODO: how does this work?!
   if (isOpMuted[ch] || !op.enable) {
     rWrite(baseAddr+0x40,127);
@@ -1564,8 +1580,8 @@ void DivPlatformOPN::commitStateExt(int ch, DivInstrument* ins) {
     opChan[ch].mask=op.enable;
   }
   if (opChan[ch].insChanged) { // TODO how does this work?
-    rWrite(chanOffs[extChanOffs]+0xb0,(chan[extChanOffs].state.alg&7)|(chan[extChanOffs].state.fb<<3));
-    rWrite(chanOffs[extChanOffs]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+    rWrite(chanOffs[2]+0xb0,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
+    rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
   }
 }
 
@@ -1747,4 +1763,56 @@ void DivPlatformOPN::poke(unsigned int addr, unsigned short val) {
 
 void DivPlatformOPN::poke(std::vector<DivRegWrite>& wlist) {
   for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
+}
+
+void DivPlatformOPN::reset() {
+  // TODO
+}
+
+void DivPlatformOPN::muteChannel(int rootch, bool mute) {
+  int ch=chSubIndexes[rootch];
+  switch (chTypes[rootch]) {
+    case OPN_CH_FM:
+    case OPN_CH_FM_DAC:
+      isMuted[ch]=mute;
+      if (ch<6) {
+        if (ch==5) immWrite(0x2a,0x80);
+        for (int j=0; j<4; j++) {
+          unsigned short baseAddr=chanOffs[ch]|opOffs[j];
+          DivInstrumentFM::Operator& op=chan[ch].state.op[j];
+          if (isMuted[ch] || !op.enable) {
+            rWrite(baseAddr+ADDR_TL,127);
+          } else {
+            if (KVS(ch,j)) {
+              rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
+            } else {
+              rWrite(baseAddr+ADDR_TL,op.tl);
+            }
+          }
+        }
+      } else {
+        ch=5;
+      }
+      rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+      break;
+    case OPN_CH_EXTCH:
+      break;
+    case OPN_CH_PSG:
+      ay->muteChannel(ch,mute);
+      break;
+    case OPN_CH_ADPCM_A:
+      break;
+    case OPN_CH_ADPCM_B:
+      break;
+    case OPN_CH_CSM:
+      break;
+  }
+}
+
+int DivPlatformOPN::init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags) {
+
+}
+
+void DivPlatformOPN::quit() {
+
 }

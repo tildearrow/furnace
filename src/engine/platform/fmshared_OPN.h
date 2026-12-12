@@ -247,7 +247,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned int* sampleOffA;
     unsigned int* sampleOffB;
     bool* sampleLoaded[2];
-    unsigned char writeADPCMAOff, writeADPCMAOn;
+    unsigned char writeADPCMAOff, writeADPCMAOn, memConfig;
     int globalADPCMAVolume;
 
     // channel definitions
@@ -384,6 +384,12 @@ class DivPlatformOPN: public DivPlatformFMBase {
     bool keyOffAffectsPorta(int ch);
     void poke(unsigned int addr, unsigned short val);
     void poke(std::vector<DivRegWrite>& wlist);
+    virtual void reset();
+    void muteChannel(int ch, bool mute);
+    // call init() at the beginning of your init() function.
+    virtual int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
+    // call this quit() function at the very end.
+    virtual void quit();
 };
 
 #endif

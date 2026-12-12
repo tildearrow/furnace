@@ -513,7 +513,7 @@ void DivPlatformGenesisExt::tick(bool sysTick) {
       }
     }
     if (writeSomething) {
-      if (chan[csmChan].active) { // CSM
+      if (csmChanActual[0].active) { // CSM
         writeMask^=0xf0;
       }
       immWrite(0x28,writeMask);
@@ -673,7 +673,8 @@ void DivPlatformGenesisExt::tick(bool sysTick) {
         }
         opChan[i].freq=(block<<11)|fNum;
       }
-      if (!chan[i].rawFreq) {
+      // TODO: i think there was a typo here. I just fixed it.
+      if (!opChan[i].rawFreq) {
         if (opChan[i].freq>0x3fff) opChan[i].freq=0x3fff;
       }
       immWrite(opChanOffsH[i],opChan[i].freq>>8);
@@ -696,22 +697,22 @@ void DivPlatformGenesisExt::tick(bool sysTick) {
   }
 
   if (extMode) {
-    if (chan[csmChan].freqChanged) {
+    if (csmChanActual[0].freqChanged) {
       int wf=0;
-      chan[csmChan].freq=chan[csmChan].calcFreq();
-      if (chan[csmChan].rawFreq) {
-        wf=chan[csmChan].freq&0x3ff;
+      csmChanActual[0].freq=csmChanActual[0].calcFreq();
+      if (csmChanActual[0].rawFreq) {
+        wf=csmChanActual[0].freq&0x3ff;
       } else {
-        if (chan[csmChan].freq<1) chan[csmChan].freq=1;
-        if (chan[csmChan].freq>1024) chan[csmChan].freq=1024;
-        wf=0x400-chan[csmChan].freq;
+        if (csmChanActual[0].freq<1) csmChanActual[0].freq=1;
+        if (csmChanActual[0].freq>1024) csmChanActual[0].freq=1024;
+        wf=0x400-csmChanActual[0].freq;
       }
       immWrite(0x24,wf>>2);
       immWrite(0x25,wf&3);
-      chan[csmChan].freqChanged=false;
+      csmChanActual[0].freqChanged=false;
     }
 
-    if (chan[csmChan].keyOff || chan[csmChan].keyOn) {
+    if (csmChanActual[0].keyOff || csmChanActual[0].keyOn) {
       writeNoteOn=true;
       for (int i=0; i<4; i++) {
         writeMask|=opChan[i].active<<(4+i);
@@ -720,7 +721,7 @@ void DivPlatformGenesisExt::tick(bool sysTick) {
   }
 
   if (writeNoteOn) {
-    if (chan[csmChan].active) { // CSM
+    if (csmChanActual[0].active) { // CSM
       writeMask^=0xf0;
     }
     writeMask^=hardResetMask;
@@ -744,13 +745,13 @@ void DivPlatformGenesisExt::tick(bool sysTick) {
   }
 
   if (extMode) {
-    if (chan[csmChan].keyOn) {
+    if (csmChanActual[0].keyOn) {
       immWrite(0x27,0x81);
-      chan[csmChan].keyOn=false;
+      csmChanActual[0].keyOn=false;
     }
-    if (chan[csmChan].keyOff) {
+    if (csmChanActual[0].keyOff) {
       immWrite(0x27,0x40);
-      chan[csmChan].keyOff=false;
+      csmChanActual[0].keyOff=false;
     }
   }
 }
@@ -808,10 +809,10 @@ void DivPlatformGenesisExt::forceIns() {
       opChan[i].freqChanged=true;
     }
   }
-  if (extMode && chan[csmChan].active) { // CSM
-    chan[csmChan].insChanged=true;
-    chan[csmChan].freqChanged=true;
-    chan[csmChan].keyOn=true;
+  if (extMode && csmChanActual[0].active) { // CSM
+    csmChanActual[0].insChanged=true;
+    csmChanActual[0].freqChanged=true;
+    csmChanActual[0].keyOn=true;
   }
   if (!extMode) {
     immWrite(0x27,0x00);
