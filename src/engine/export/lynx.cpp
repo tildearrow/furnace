@@ -52,36 +52,60 @@
 #define LYNX_MAX_PATTERN_ROWS 254
 #define LYNX_MAX_PATTERN_ROWS_WIDE 126
 
+// A single channel has 8 registers
+#define MIKEY_VOLUME 0
+#define MIKEY_FEEDBACK 1
+#define MIKEY_DAC 2
+#define MIKEY_SHIFTLO 3
+#define MIKEY_RELOAD 4
+#define MIKEY_CONTROL 5
+#define MIKEY_COUNT 6
+#define MIKEY_OTHER 7
+
+// Mikey channels are at 0xFD20..0xFD3F
+// As all sound operations stay in the same 256 address space we deal with
+// the lo byte of the address only
+#define MIKEY_CHAN_1_LO 0x20
+#define MIKEY_CHAN_2_LO 0x28
+#define MIKEY_CHAN_3_LO 0x30
+#define MIKEY_CHAN_4_LO 0x38
+#define MIKEY_ATT_1_LO 0x40
+#define MIKEY_ATT_2_LO 0x41
+#define MIKEY_ATT_3_LO 0x42
+#define MIKEY_ATT_4_LO 0x43
+#define MIKEY_PAN_LO 0x44
+#define MIKEY_STEREO_LO 0x50
+
 // registers which simply latch a value, so writing the same value again
 // does nothing and the write can be dropped.
 // LFSR (+3), OUTPUT (+2), COUNTER (+6) and OTHER (+7) are changed by the
 // hardware itself, so writes to them are always kept.
 static bool lynxRegIsLatch(int addr) {
-  if (addr>=0x20 && addr<0x40) {
+  if (addr>=MIKEY_CHAN_1_LO && addr<MIKEY_ATT_1_LO) {
     switch (addr&7) {
-      case 0: // volume
-      case 1: // feedback
-      case 4: // backup (reload)
-      case 5: // control
+      case MIKEY_VOLUME:
+      case MIKEY_FEEDBACK:
+      case MIKEY_RELOAD:
+      case MIKEY_CONTROL:
         return true;
       default:
         return false;
     }
   }
-  if (addr>=0x40 && addr<=0x44) return true; // attenuation/pan
-  if (addr==0x50) return true; // stereo disable
+  if (addr>=MIKEY_ATT_1_LO && addr<=MIKEY_PAN_LO) return true;
+  if (addr==MIKEY_STEREO_LO) return true;
   return false;
 }
 
 // registers that belong to all channels at once
 static bool lynxRegIsGlobal(int addr) {
-  return addr==0x44 || addr==0x50;
+  return addr==MIKEY_PAN_LO || addr==MIKEY_STEREO_LO;
 }
 
-static bool lynxValidLabel(const String& s) {
-  if (s.empty()) return false;
-  for (size_t i=0; i<s.size(); i++) {
-    unsigned char c=(unsigned char)s[i];
+static bool lynxValidLabel(const String& str) {
+  if (str.empty()) return false;
+  for (size_t i=0; i<str.size(); i++) {
+    unsigned char c=(unsigned char)str[i];
     bool alpha=(c>='A' && c<='Z') || (c>='a' && c<='z') || c=='_';
     bool digit=(c>='0' && c<='9');
     if (i==0 && !alpha) return false;
@@ -98,18 +122,18 @@ static bool lynxValidLabel(const String& s) {
 //   10:  $FD50 (stereo disable)
 // for 9 and 10, ch is -1 (they go to the first exported channel).
 static void lynxRegToIndex(int addr, int& ch, int& index) {
-  if (addr>=0x20 && addr<0x40) {
-    ch=(addr-0x20)>>3;
+  if (addr>=MIKEY_CHAN_1_LO && addr<MIKEY_ATT_1_LO) {
+    ch=(addr-MIKEY_CHAN_1_LO)>>3;
     index=addr&7;
-  } else if (addr>=0x40 && addr<0x44) {
-    ch=addr-0x40;
+  } else if (addr>=MIKEY_ATT_1_LO && addr<MIKEY_PAN_LO) {
+    ch=addr-MIKEY_ATT_1_LO;
     index=8;
-  } else if (addr==0x44) {
+  } else if (addr==MIKEY_PAN_LO) {
     ch=-1;
-    index=9;
+    index=9; // panning
   } else {
     ch=-1;
-    index=10;
+    index=10; // stereo
   }
 }
 
@@ -394,13 +418,13 @@ struct LynxSong {
 };
 
 // turn a sequence into a readable comment, one tick per line
-static String lynxDescribeTick(const std::vector<unsigned char>& s, size_t from, size_t to) {
+static String lynxDescribeTick(const std::vector<unsigned char>& tickData, size_t from, size_t to) {
   String ret;
   for (size_t i=from; i<to; i++) {
-    unsigned char b=s[i];
+    unsigned char b=tickData[i];
     if (b<0x80 && i+1<to) {
       if (!ret.empty()) ret+=" ";
-      ret+=fmt::sprintf("%s=$%.2X",(b<=10)?lynxRegNames[b]:"?",s[i+1]);
+      ret+=fmt::sprintf("%s=$%.2X",(b<=10)?lynxRegNames[b]:"?",tickData[i+1]);
       i++;
     } else if (b>=0x80 && b<0xfd) {
       if (!ret.empty()) ret+=" ";
@@ -425,17 +449,17 @@ void DivExportLynx::run() {
   }
 
   // channels to export
-  std::vector<int> hwCh;
+  std::vector<int> selectedChan;
   for (int ch=0; ch<4; ch++) {
-    if (channelMask&(1<<ch)) hwCh.push_back(ch);
+    if (channelMask&(1<<ch)) selectedChan.push_back(ch);
   }
-  if (hwCh.empty()) {
+  if (selectedChan.empty()) {
     logAppend("ERROR: no channels selected for export");
     failed=true;
     running=false;
     return;
   }
-  int numCh=(int)hwCh.size();
+  int numCh=(int)selectedChan.size();
   bool chExported[4];
   // bits of the exported channels in $FD44 and $FD50
   int musicBits=0;
@@ -501,8 +525,10 @@ void DivExportLynx::run() {
   }
 
   std::vector<LynxSong> songs;
+#if 0
   bool warnedAddr=false;
   bool warnedChannel[4]={false,false,false,false};
+#endif
 
   e->stop();
   e->repeatPattern=false;
@@ -512,8 +538,8 @@ void DivExportLynx::run() {
   e->synchronizedSoft([&]() {
     double origRate=e->got.rate;
 
-    for (size_t si=0; si<subSongs.size() && !mustAbort; si++) {
-      e->changeSong(subSongs[si]);
+    for (size_t i=0; i<subSongs.size() && !mustAbort; i++) {
+      e->changeSong(subSongs[i]);
       LynxSong song;
       song.name=e->curSubSong->name;
 
@@ -521,14 +547,14 @@ void DivExportLynx::run() {
       if (rate<=0) rate=(int)(e->curSubSong->hz+0.5f);
       if (rate<=0) rate=60;
       if (rate!=songRate) {
-        logAppendf("WARNING: subsong %d runs at %d Hz but the player is called at %d Hz; exporting it at %d Hz",(int)si,rate,songRate,songRate);
+        logAppendf("WARNING: subsong %d runs at %d Hz but the player is called at %d Hz; exporting it at %d Hz",(int)i,rate,songRate,songRate);
       }
       e->got.rate=songRate;
 
       e->calcSongTimestamps();
       int loopOrder=e->curSubSong->ts.loopStart.order;
       int loopRow=e->curSubSong->ts.loopStart.row;
-      logAppendf("subsong %d: loop point: %d %d",(int)si,loopOrder,loopRow);
+      logAppendf("subsong %d: loop point: %d %d",(int)i,loopOrder,loopRow);
       e->warnings="";
 
       e->curOrder=0;
@@ -541,7 +567,7 @@ void DivExportLynx::run() {
       std::vector<unsigned char> curWrites[4];
       int curTicks[4]={0,0,0,0};
       int shadow[256];
-      for (int i=0; i<256; i++) shadow[i]=-1;
+      memset(shadow,-1,256*sizeof(int));
       bool snapshotPending=false;
       bool loopMarked=false;
       std::vector<DivRegWrite> pending;
@@ -576,6 +602,7 @@ void DivExportLynx::run() {
         for (const DivRegWrite& w: writes) {
           int a=w.addr&0xff;
           int v=w.val&0xff;
+#if 0
           if (a<LYNX_REG_FIRST || a>LYNX_REG_LAST || (a>0x44 && a<0x50)) {
             if (!warnedAddr) {
               logAppendf("WARNING: ignoring write to unexpected register $%.2x",a);
@@ -583,8 +610,10 @@ void DivExportLynx::run() {
             }
             continue;
           }
+#endif
           if (lynxRegIsGlobal(a)) {
             v&=musicBits;
+#if 0
           } else {
             int ch, index;
             lynxRegToIndex(a,ch,index);
@@ -595,6 +624,7 @@ void DivExportLynx::run() {
               }
               continue;
             }
+#endif
           }
           for (size_t j=0; j<tick.size(); j++) {
             if ((int)(tick[j].addr&0xff)==a) {
@@ -606,36 +636,36 @@ void DivExportLynx::run() {
         }
 
         std::vector<unsigned char> chWrites[4];
-        auto put=[&](int a, int v) {
+        auto put=[&](int addr, int val) {
           int ch, index;
-          lynxRegToIndex(a,ch,index);
-          if (ch<0) ch=hwCh[0];
+          lynxRegToIndex(addr,ch,index);
+          if (ch<0) ch=selectedChan[0];
           chWrites[ch].push_back(index);
-          chWrites[ch].push_back(v);
+          chWrites[ch].push_back(val);
         };
 
         if (snapshotPending) {
           // restore the full latch state at the loop point, so that
           // jumping back from the end sounds the same as the first pass.
-          for (int a=LYNX_REG_FIRST; a<=LYNX_REG_LAST; a++) {
-            if (!lynxRegIsLatch(a) || shadow[a]<0) continue;
+          for (int addr=LYNX_REG_FIRST; addr<=LYNX_REG_LAST; addr++) {
+            if (!lynxRegIsLatch(addr) || shadow[addr]<0) continue;
             bool overridden=false;
             for (const DivRegWrite& w: tick) {
-              if ((int)w.addr==a) {
+              if ((int)w.addr==addr) {
                 overridden=true;
                 break;
               }
             }
-            if (!overridden) put(a,shadow[a]);
+            if (!overridden) put(addr,shadow[addr]);
           }
         }
 
         for (const DivRegWrite& w: tick) {
-          int a=w.addr;
-          int v=w.val;
-          if (!snapshotPending && lynxRegIsLatch(a) && shadow[a]==v) continue;
-          put(a,v);
-          shadow[a]=v;
+          int addr=w.addr;
+          int val=w.val;
+          if (!snapshotPending && lynxRegIsLatch(addr) && shadow[addr]==val) continue;
+          put(addr,val);
+          shadow[addr]=val;
         }
         snapshotPending=false;
 
@@ -653,8 +683,8 @@ void DivExportLynx::run() {
       };
 
       e->playSub(false);
-      DivDispatch* disp=e->disCont[LYNX].dispatch;
-      disp->toggleRegisterDump(true);
+      DivDispatch* dispatch=e->disCont[LYNX].dispatch;
+      dispatch->toggleRegisterDump(true);
 
       // put the music channels in a known state at the start of the song
       for (int ch=0; ch<4; ch++) {
@@ -664,14 +694,14 @@ void DivExportLynx::run() {
       }
       pending.push_back(DivRegWrite(0x44,0xff));
       pending.push_back(DivRegWrite(0x50,0x00));
-      std::vector<DivRegWrite>& first=disp->getRegisterWrites();
+      std::vector<DivRegWrite>& first=dispatch->getRegisterWrites();
       pending.insert(pending.end(),first.begin(),first.end());
       first.clear();
 
       while (!mustAbort) {
         int ticksBefore=e->ticks;
         if (e->nextTick(false,true) || !e->playing) {
-          disp->getRegisterWrites().clear();
+          dispatch->getRegisterWrites().clear();
           break;
         }
         // nextRow() resets the tick counter, so it only goes up (or stays
@@ -684,7 +714,7 @@ void DivExportLynx::run() {
             loopMarked=true;
           }
         }
-        std::vector<DivRegWrite>& writes=disp->getRegisterWrites();
+        std::vector<DivRegWrite>& writes=dispatch->getRegisterWrites();
         pending.insert(pending.end(),writes.begin(),writes.end());
         writes.clear();
 
@@ -699,20 +729,20 @@ void DivExportLynx::run() {
         for (int ch=0; ch<4; ch++) closeToken(ch);
       }
 
-      disp->toggleRegisterDump(false);
+      dispatch->toggleRegisterDump(false);
       e->remainingLoops=-1;
       e->playing=false;
       e->freelance=false;
       e->extValuePresent=false;
 
       if (loop && (song.loopRow<0 || song.loopRow>=(int)song.rows.size())) {
-        logAppendf("WARNING: subsong %d: no usable loop point found; it will end instead",(int)si);
+        logAppendf("WARNING: subsong %d: no usable loop point found; it will end instead",(int)i);
         song.loopRow=-1;
       }
       if (!loop) song.loopRow=-1;
-      logAppendf("subsong %d: %d rows, %d ticks",(int)si,(int)song.rows.size(),(int)song.ticks);
+      logAppendf("subsong %d: %d rows, %d ticks",(int)i,(int)song.rows.size(),(int)song.ticks);
       songs.push_back(song);
-      progress[0].amount=0.8f*(float)(si+1)/(float)subSongs.size();
+      progress[0].amount=0.8f*(float)(i+1)/(float)subSongs.size();
     }
 
     e->got.rate=origRate;
@@ -751,26 +781,26 @@ void DivExportLynx::run() {
 
   // first pass: sequences (per row, per exported channel)
   std::vector<std::vector<std::vector<int>>> rowSeq(songs.size());
-  for (size_t si=0; si<songs.size(); si++) {
-    LynxSong& song=songs[si];
-    for (size_t k=0; k<song.rows.size(); k++) {
+  for (size_t i=0; i<songs.size(); i++) {
+    LynxSong& song=songs[i];
+    for (size_t j=0; j<song.rows.size(); j++) {
       std::vector<int> ids;
-      for (int i=0; i<numCh; i++) {
-        int ch=hwCh[i];
-        std::vector<unsigned char> seq=song.rows[k].seq[ch];
+      for (int k=0; k<numCh; k++) {
+        int ch=selectedChan[k];
+        std::vector<unsigned char> seq=song.rows[j].seq[ch];
         seq.push_back(0xff);
         std::map<std::vector<unsigned char>,int>::iterator it=seqIds.find(seq);
         if (it==seqIds.end()) {
           int id=(int)seqData.size();
           seqIds[seq]=id;
           seqData.push_back(seq);
-          seqNames.push_back(uniqueName(fmt::sprintf("SEQ_S%.2X_O%.2X_R%.2X_C%.2X",(int)si,song.rows[k].order,song.rows[k].row,ch)));
+          seqNames.push_back(uniqueName(fmt::sprintf("SEQ_S%.2X_O%.2X_R%.2X_C%.2X",(int)i,song.rows[j].order,song.rows[j].row,ch)));
           ids.push_back(id);
         } else {
           ids.push_back(it->second);
         }
       }
-      rowSeq[si].push_back(ids);
+      rowSeq[i].push_back(ids);
     }
   }
 
@@ -811,7 +841,7 @@ void DivExportLynx::run() {
           int id=(int)patData.size();
           patIds[pat]=id;
           patData.push_back(pat);
-          patNames.push_back(uniqueName(fmt::sprintf("PAT_S%.2X_C%.2X_O%.2X_R%.2X",(int)si,hwCh[i],song.rows[start].order,song.rows[start].row)));
+          patNames.push_back(uniqueName(fmt::sprintf("PAT_S%.2X_C%.2X_O%.2X_R%.2X",(int)si,selectedChan[i],song.rows[start].order,song.rows[start].row)));
           entry.push_back(id);
         } else {
           entry.push_back(it->second);
@@ -872,8 +902,8 @@ void DivExportLynx::run() {
       chList+=", ";
       hwList+=",";
     }
-    chList+=fmt::sprintf("%d",hwCh[i]+1);
-    hwList+=fmt::sprintf("%d",hwCh[i]);
+    chList+=fmt::sprintf("%d",selectedChan[i]+1);
+    hwList+=fmt::sprintf("%d",selectedChan[i]);
   }
 
   bool withPlayer=(format==0);
@@ -935,7 +965,7 @@ void DivExportLynx::run() {
     String loadRow=fmt::sprintf(wide?lynxLoadRowWide:lynxLoadRowNarrow,label);
     String silence;
     for (int i=0; i<numCh; i++) {
-      silence+=fmt::sprintf("  stz $FD%.2X ; volume 0 (channel %d)\n",0x20+(hwCh[i]<<3),hwCh[i]+1);
+      silence+=fmt::sprintf("  stz $FD%.2X ; volume 0 (channel %d)\n",0x20+(selectedChan[i]<<3),selectedChan[i]+1);
     }
     String allDone=fmt::sprintf("  lda %s_done\n",label);
     for (int i=1; i<numCh; i++) {
@@ -1037,22 +1067,22 @@ void DivExportLynx::run() {
   }
   w->writeText("\n; Sequences\n");
   for (size_t i=0; i<seqData.size(); i++) {
-    std::vector<unsigned char>& s=seqData[i];
+    std::vector<unsigned char>& tickData=seqData[i];
     w->writeText(fmt::sprintf("%s_ADDR:\n",seqNames[i]));
     size_t from=0;
     int total=0;
-    for (size_t k=0; k<s.size(); k++) {
-      if (s[k]<0x80) {
+    for (size_t k=0; k<tickData.size(); k++) {
+      if (tickData[k]<0x80) {
         k++;
         continue;
       }
-      if (s[k]==0xff) break;
-      total+=(s[k]&0x7f)+1;
-      w->writeText("    ; "+lynxDescribeTick(s,from,k+1)+"\n");
+      if (tickData[k]==0xff) break;
+      total+=(tickData[k]&0x7f)+1;
+      w->writeText("    ; "+lynxDescribeTick(tickData,from,k+1)+"\n");
       String line="    .byte ";
       for (size_t j=from; j<=k; j++) {
         if (j>from) line+=",";
-        line+=fmt::sprintf("$%.2X",s[j]);
+        line+=fmt::sprintf("$%.2X",tickData[j]);
       }
       w->writeText(line+"\n");
       from=k+1;
