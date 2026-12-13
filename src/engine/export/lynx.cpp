@@ -525,10 +525,6 @@ void DivExportLynx::run() {
   }
 
   std::vector<LynxSong> songs;
-#if 0
-  bool warnedAddr=false;
-  bool warnedChannel[4]={false,false,false,false};
-#endif
 
   e->stop();
   e->repeatPattern=false;
@@ -600,39 +596,18 @@ void DivExportLynx::run() {
       auto emitTick=[&](const std::vector<DivRegWrite>& writes) {
         std::vector<DivRegWrite> tick;
         for (const DivRegWrite& w: writes) {
-          int a=w.addr&0xff;
-          int v=w.val&0xff;
-#if 0
-          if (a<LYNX_REG_FIRST || a>LYNX_REG_LAST || (a>0x44 && a<0x50)) {
-            if (!warnedAddr) {
-              logAppendf("WARNING: ignoring write to unexpected register $%.2x",a);
-              warnedAddr=true;
-            }
-            continue;
-          }
-#endif
-          if (lynxRegIsGlobal(a)) {
-            v&=musicBits;
-#if 0
-          } else {
-            int ch, index;
-            lynxRegToIndex(a,ch,index);
-            if (!chExported[ch]) {
-              if (index==0 && v!=0 && !warnedChannel[ch]) {
-                logAppendf("WARNING: channel %d plays sound, but it is not exported",ch+1);
-                warnedChannel[ch]=true;
-              }
-              continue;
-            }
-#endif
+          int addr=w.addr&0xff;
+          int val=w.val&0xff;
+          if (lynxRegIsGlobal(addr)) {
+            val&=musicBits;
           }
           for (size_t j=0; j<tick.size(); j++) {
-            if ((int)(tick[j].addr&0xff)==a) {
+            if ((int)(tick[j].addr&0xff)==addr) {
               tick.erase(tick.begin()+j);
               break;
             }
           }
-          tick.push_back(DivRegWrite(a,v));
+          tick.push_back(DivRegWrite(addr,val));
         }
 
         std::vector<unsigned char> chWrites[4];
