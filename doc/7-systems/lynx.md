@@ -50,7 +50,7 @@ options:
 - **Tick Rate**: how many times per second the player is called. 0 uses the song's tick rate.
 - **loop**: jump back to the song's loop point at the end. otherwise the song silences the music channels and stops.
 - **export all subsongs**: export every subsong (song number = subsong number). otherwise only the current one is exported.
-- **music channels**: the channels the music uses. channels left out are not exported and the player never touches them, so a game can use them for sound effects. write the music in the channels you keep; if a left out channel plays sound, the export warns about it.
+- **music channels**: the channels the music uses. channels left out are not exported and the player never touches them, so a game can use them for sound effects. write the music in the channels you keep.
 - **chip to export**: which Lynx chip is used if the song has more than one.
 
 from the command line: `furnace -romout song.s song.fur`, with options passed as `-romconf key=value` (`format` 0/1, `baseLabel`, `tickRate`, `loop`, `allSubSongs`, `channels` (bit mask: 1 = channel 1, 2 = channel 2, 4 = channel 3, 8 = channel 4), `sysToExport`).
