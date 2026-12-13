@@ -270,9 +270,6 @@ void putDispatchChip(void* data, int type) {
       DivPlatformYM2608* ch=(DivPlatformYM2608*)data;
       ImGui::Text("> YM2608");
       FM_OPN_CHIP_DEBUG;
-      ImGui::Text("- writeRSSOff: %d",ch->writeRSSOff);
-      ImGui::Text("- writeRSSOn: %d",ch->writeRSSOn);
-      ImGui::Text("- globalRSSVolume: %d",ch->globalRSSVolume);
       ImGui::Text("- prescale: %d",ch->prescale);
       FM_OPN_CHIP_DEBUG_BOOL;
       ImGui::TextColored(ch->extMode?colorOn:colorOff,">> ExtMode");

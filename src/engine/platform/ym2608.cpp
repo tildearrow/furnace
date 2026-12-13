@@ -941,9 +941,9 @@ void DivPlatformYM2608::tick(bool sysTick) {
       adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
     }
     if (adpcmAChan[i].std.duty.had) {
-      if (globalRSSVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
-        globalRSSVolume=adpcmAChan[i].std.duty.val&0x3f;
-        immWrite(0x11,globalRSSVolume);
+      if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
+        globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
+        immWrite(0x11,globalADPCMAVolume);
         hardResetElapsed++;
       }
     }
@@ -960,11 +960,11 @@ void DivPlatformYM2608::tick(bool sysTick) {
       hardResetElapsed++;
     }
     if (adpcmAChan[i].keyOff) {
-      writeRSSOff|=(1<<i);
+      writeADPCMAOff|=(1<<i);
       adpcmAChan[i].keyOff=false;
     }
     if (adpcmAChan[i].keyOn) {
-      writeRSSOn|=(1<<i);
+      writeADPCMAOn|=(1<<i);
       adpcmAChan[i].keyOn=false;
     }
   }
@@ -1043,16 +1043,16 @@ void DivPlatformYM2608::tick(bool sysTick) {
     adpcmBChan[0].freqChanged=false;
   }
 
-  if (writeRSSOff) {
-    immWrite(0x10,0x80|writeRSSOff);
+  if (writeADPCMAOff) {
+    immWrite(0x10,0x80|writeADPCMAOff);
     hardResetElapsed++;
-    writeRSSOff=0;
+    writeADPCMAOff=0;
   }
 
-  if (writeRSSOn) {
-    immWrite(0x10,writeRSSOn);
+  if (writeADPCMAOn) {
+    immWrite(0x10,writeADPCMAOn);
     hardResetElapsed++;
-    writeRSSOn=0;
+    writeADPCMAOn=0;
   }
 
   // PSG
@@ -1147,7 +1147,7 @@ void DivPlatformYM2608::forceIns() {
   }
 
   // RSS
-  immWrite(0x11,globalRSSVolume&0x3f);
+  immWrite(0x11,globalADPCMAVolume&0x3f);
   immWrite(0x22,lfoValue);
   for (int i=0; i<6; i++) {
     adpcmAChan[i].insChanged=true;
@@ -1285,9 +1285,9 @@ void DivPlatformYM2608::reset() {
 
   lastBusy=60;
   lfoValue=8;
-  writeRSSOff=0;
-  writeRSSOn=0;
-  globalRSSVolume=0x3f;
+  writeADPCMAOff=0;
+  writeADPCMAOn=0;
+  globalADPCMAVolume=0x3f;
   rssCycle=0;
   rssSubCycle=0;
 
@@ -1310,7 +1310,7 @@ void DivPlatformYM2608::reset() {
   immWrite(0x22,lfoValue);
 
   // PCM volume
-  immWrite(0x11,globalRSSVolume); // A
+  immWrite(0x11,globalADPCMAVolume); // A
   immWrite(0x10b,0xff); // B
 
   // ADPCM limit

@@ -1810,7 +1810,7 @@ void DivPlatformOPN::muteChannel(int rootch, bool mute) {
 }
 
 int DivPlatformOPN::init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags) {
-
+  return 6;
 }
 
 void DivPlatformOPN::quit() {

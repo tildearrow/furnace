@@ -55,7 +55,6 @@ class DivPlatformYM2608: public DivPlatformOPN {
     size_t adpcmBMemLen;
     DivYM2608Interface iface;
   
-    unsigned char writeRSSOff, writeRSSOn;
     int globalRSSVolume;
 
     unsigned char prescale, nukedMult;
