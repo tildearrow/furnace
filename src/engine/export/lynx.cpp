@@ -788,35 +788,35 @@ void DivExportLynx::run() {
   }
 
   // second pass: patterns and order lists
-  for (size_t si=0; si<songs.size(); si++) {
-    LynxSong& song=songs[si];
+  for (size_t i=0; i<songs.size(); i++) {
+    LynxSong& song=songs[i];
     std::vector<std::vector<int>> orders;
     int loopEntry=-1;
 
     // split the rows into entries: runs of consecutive rows in one order
-    size_t r=0;
-    while (r<song.rows.size()) {
-      size_t start=r;
-      r++;
-      while (r<song.rows.size() &&
-             (int)r!=song.loopRow &&
-             song.rows[r].order==song.rows[r-1].order &&
-             song.rows[r].row==song.rows[r-1].row+1 &&
-             r-start<maxRows) {
-        r++;
+    size_t row=0;
+    while (row<song.rows.size()) {
+      size_t start=row;
+      row++;
+      while (row<song.rows.size() &&
+             (int)row!=song.loopRow &&
+             song.rows[row].order==song.rows[row-1].order &&
+             song.rows[row].row==song.rows[row-1].row+1 &&
+             row-start<maxRows) {
+        row++;
       }
       if ((int)start==song.loopRow) loopEntry=(int)orders.size();
 
       std::vector<int> entry;
-      for (int i=0; i<numCh; i++) {
+      for (int ch=0; ch<numCh; ch++) {
         std::vector<int> pat;
-        for (size_t k=start; k<r; k++) pat.push_back(rowSeq[si][k][i]);
+        for (size_t j=start; j<row; j++) pat.push_back(rowSeq[i][j][ch]);
         std::map<std::vector<int>,int>::iterator it=patIds.find(pat);
         if (it==patIds.end()) {
           int id=(int)patData.size();
           patIds[pat]=id;
           patData.push_back(pat);
-          patNames.push_back(uniqueName(fmt::sprintf("PAT_S%.2X_C%.2X_O%.2X_R%.2X",(int)si,selectedChan[i],song.rows[start].order,song.rows[start].row)));
+          patNames.push_back(uniqueName(fmt::sprintf("PAT_S%.2X_C%.2X_O%.2X_R%.2X",(int)i,selectedChan[ch],song.rows[start].order,song.rows[start].row)));
           entry.push_back(id);
         } else {
           entry.push_back(it->second);
