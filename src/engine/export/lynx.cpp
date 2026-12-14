@@ -1046,21 +1046,21 @@ void DivExportLynx::run() {
     w->writeText(fmt::sprintf("%s_ADDR:\n",seqNames[i]));
     size_t from=0;
     int total=0;
-    for (size_t k=0; k<tickData.size(); k++) {
-      if (tickData[k]<0x80) {
-        k++;
+    for (size_t j=0; j<tickData.size(); j++) {
+      if (tickData[j]<0x80) {
+        j++;
         continue;
       }
-      if (tickData[k]==0xff) break;
-      total+=(tickData[k]&0x7f)+1;
-      w->writeText("    ; "+lynxDescribeTick(tickData,from,k+1)+"\n");
+      if (tickData[j]==0xff) break;
+      total+=(tickData[j]&0x7f)+1;
+      w->writeText("    ; "+lynxDescribeTick(tickData,from,j+1)+"\n");
       String line="    .byte ";
-      for (size_t j=from; j<=k; j++) {
-        if (j>from) line+=",";
-        line+=fmt::sprintf("$%.2X",tickData[j]);
+      for (size_t k=from; k<=j; k++) {
+        if (k>from) line+=",";
+        line+=fmt::sprintf("$%.2X",tickData[k]);
       }
       w->writeText(line+"\n");
-      from=k+1;
+      from=j+1;
     }
     w->writeText(fmt::sprintf("    .byte $FF\n    ; total duration: %d\n",total));
   }
