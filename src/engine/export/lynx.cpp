@@ -845,8 +845,8 @@ void DivExportLynx::run() {
   // sizes
   size_t songTableSize=songs.size()*2;
   size_t songDataSize=0;
-  for (size_t si=0; si<orderLists.size(); si++) {
-    songDataSize+=orderLists[si].size()*numCh+((loopEntries[si]>=0)?3:1);
+  for (size_t i=0; i<orderLists.size(); i++) {
+    songDataSize+=orderLists[i].size()*numCh+((loopEntries[i]>=0)?3:1);
   }
   size_t patTableSize=patData.size()*2;
   size_t patDataSize=0;
@@ -955,27 +955,27 @@ void DivExportLynx::run() {
   // song table
   w->writeText("; Song Lookup Table\n");
   w->writeText("SONG_TABLE_START_LO:\n");
-  for (size_t si=0; si<songs.size(); si++) {
-    w->writeText(fmt::sprintf("    .byte <SONG_%d_ADDR\n",(int)si));
+  for (size_t i=0; i<songs.size(); i++) {
+    w->writeText(fmt::sprintf("    .byte <SONG_%d_ADDR\n",(int)i));
   }
   w->writeText("SONG_TABLE_START_HI:\n");
-  for (size_t si=0; si<songs.size(); si++) {
-    w->writeText(fmt::sprintf("    .byte >SONG_%d_ADDR\n",(int)si));
+  for (size_t i=0; i<songs.size(); i++) {
+    w->writeText(fmt::sprintf("    .byte >SONG_%d_ADDR\n",(int)i));
   }
 
   // order lists
   w->writeText("; songs\n");
-  for (size_t si=0; si<songs.size(); si++) {
-    if (songs[si].name.empty()) {
-      w->writeText(fmt::sprintf("SONG_%d_ADDR: ; %d ticks\n",(int)si,(int)songs[si].ticks));
+  for (size_t i=0; i<songs.size(); i++) {
+    if (songs[i].name.empty()) {
+      w->writeText(fmt::sprintf("SONG_%d_ADDR: ; %d ticks\n",(int)i,(int)songs[i].ticks));
     } else {
-      w->writeText(fmt::sprintf("SONG_%d_ADDR: ; %s, %d ticks\n",(int)si,songs[si].name,(int)songs[si].ticks));
+      w->writeText(fmt::sprintf("SONG_%d_ADDR: ; %s, %d ticks\n",(int)i,songs[i].name,(int)songs[i].ticks));
     }
-    for (size_t k=0; k<orderLists[si].size(); k++) {
-      if ((int)k==loopEntries[si]) {
-        w->writeText(fmt::sprintf("SONG_%d_LOOP:\n",(int)si));
+    for (size_t j=0; j<orderLists[i].size(); j++) {
+      if ((int)j==loopEntries[i]) {
+        w->writeText(fmt::sprintf("SONG_%d_LOOP:\n",(int)i));
       }
-      std::vector<int>& o=orderLists[si][k];
+      std::vector<int>& o=orderLists[i][j];
       String line="    .byte ";
       for (int i=0; i<numCh; i++) {
         if (i>0) line+=", ";
@@ -983,8 +983,8 @@ void DivExportLynx::run() {
       }
       w->writeText(line+"\n");
     }
-    if (loopEntries[si]>=0) {
-      w->writeText(fmt::sprintf("    .byte $FF\n    .word SONG_%d_LOOP-SONG_%d_ADDR\n",(int)si,(int)si));
+    if (loopEntries[i]>=0) {
+      w->writeText(fmt::sprintf("    .byte $FF\n    .word SONG_%d_LOOP-SONG_%d_ADDR\n",(int)i,(int)i));
     } else {
       w->writeText("    .byte $FE\n");
     }
