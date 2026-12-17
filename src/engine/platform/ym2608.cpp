@@ -1178,8 +1178,8 @@ void DivPlatformYM2608::softReset() {
 }
 
 void DivPlatformYM2608::reset() {
-  writes.clear();
-  memset(regPool,0,512);
+  DivPlatformOPN::reset();
+
   OPN2_Reset(&fm_nuked);
   OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
   fm->reset();
@@ -1254,7 +1254,6 @@ void DivPlatformYM2608::reset() {
   }
 
   lastBusy=60;
-  lfoValue=8;
   writeADPCMAOff=0;
   writeADPCMAOn=0;
   globalADPCMAVolume=0x3f;
@@ -1265,10 +1264,6 @@ void DivPlatformYM2608::reset() {
     rssOut[i]=0;
   }
 
-  delay=0;
-
-  extMode=false;
-
   // enable 6 channel mode
   immWrite(0x29,0x80);
 
@@ -1276,24 +1271,9 @@ void DivPlatformYM2608::reset() {
     softReset();
   }
 
-  // LFO
-  immWrite(0x22,lfoValue);
-
-  // PCM volume
-  immWrite(0x11,globalADPCMAVolume); // A
-  immWrite(0x10b,0xff); // B
-
-  // ADPCM limit
-  immWrite(0x10d,0xff);
-  immWrite(0x10c,0xff);
-
   // set prescaler
   immWrite(0x2d,0xff);
   immWrite(prescale,0xff);
-
-  ay->reset();
-  ay->getRegisterWrites().clear();
-  ay->flushWrites();
 }
 
 int DivPlatformYM2608::getOutputCount() {

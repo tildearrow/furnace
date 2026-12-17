@@ -1773,7 +1773,85 @@ void DivPlatformOPN::poke(std::vector<DivRegWrite>& wlist) {
 }
 
 void DivPlatformOPN::reset() {
-  // TODO
+  writes.clear();
+  memset(regPool,0,512);
+  if (dumpWrites) {
+    softReset();
+  }
+
+  // FM reset
+  for (int i=0; i<10; i++) {
+    chan[i]=OPNChannel(parent->song.compatFlags.linearPitch);
+    chan[i].std.setEngine(parent);
+    chan[i].vol=0x7f;
+    chan[i].outVol=0x7f;
+  }
+
+  // ExtCh reset
+  for (int i=0; i<4; i++) {
+    opChan[i]=DivPlatformOPN::OPNOpChannel();
+    opChan[i].std.setEngine(parent);
+    opChan[i].vol=127;
+    opChan[i].outVol=127;
+  }
+
+  lastExtChPan=3;
+
+  // SSG reset
+  ay->reset();
+  ay->getRegisterWrites().clear();
+  ay->flushWrites();
+
+  // ADPCM-A reset
+  for (int i=0; i<6; i++) {
+    adpcmAChan[i]=DivPlatformOPN::OPNChannel();
+    adpcmAChan[i].std.setEngine(parent);
+    adpcmAChan[i].vol=0x1f;
+  }
+
+  // CSM reset
+  csmChanActual[0]=DivPlatformOPN::OPNChannel();
+  csmChanActual[0].pitchTable=&csmPitchTable;
+  csmChanActual[0].std.setEngine(parent);
+
+  // ADPCM-B reset
+  adpcmBChan[0]=DivPlatformOPN::OPNChannel();
+  adpcmBChan[0].std.setEngine(parent);
+  adpcmBChan[0].vol=0xff;
+
+  for (int i=0; i<512; i++) {
+    oldWrites[i]=-1;
+    pendingWrites[i]=-1;
+  }
+
+  lfoValue=8;
+  extMode=extSys;
+  delay=0;
+
+  // channel 3 mode
+  if (extMode) {
+    immWrite(0x27,0x40);
+  }
+
+  // LFO
+  if (chipModel!=OPN_YM2203) {
+    immWrite(0x22,lfoValue);
+  }
+
+  // ADPCM state
+  if (chipModel==OPN_YM2608) {
+    // PCM volume
+    immWrite(0x11,globalADPCMAVolume); // A
+    immWrite(0x10b,0xff); // B
+
+    // ADPCM limit
+    immWrite(0x10d,0xff);
+    immWrite(0x10c,0xff);
+  } else if (chipModel==OPN_YM2610) {
+    // PCM volume
+    immWrite(0x101,globalADPCMAVolume); // A
+    immWrite(0x1b,0xff); // B
+  }
 }
 
 void DivPlatformOPN::muteChannelFM(int ch, bool mute) {

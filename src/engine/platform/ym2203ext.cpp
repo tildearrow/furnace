@@ -353,21 +353,6 @@ int DivPlatformYM2203Ext::mapVelocity(int ch, float vel) {
   return DivPlatformOPN::mapVelocity(ch,vel);
 }
 
-void DivPlatformYM2203Ext::reset() {
-  DivPlatformYM2203::reset();
-
-  for (int i=0; i<4; i++) {
-    opChan[i]=DivPlatformOPN::OPNOpChannel();
-    opChan[i].std.setEngine(parent);
-    opChan[i].vol=127;
-    opChan[i].outVol=127;
-  }
-
-  // channel 2 mode
-  immWrite(0x27,0x40);
-  extMode=true;
-}
-
 unsigned int DivPlatformYM2203Ext::getMaxFreq(int ch) {
   if (ch>5) return DivPlatformYM2203::getMaxFreq(ch-3);
   return 0x3fff;

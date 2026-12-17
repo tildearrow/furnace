@@ -385,23 +385,6 @@ int DivPlatformGenesisExt::mapVelocity(int ch, float vel) {
   return DivPlatformGenesis::mapVelocity(ch,vel);
 }
 
-void DivPlatformGenesisExt::reset() {
-  DivPlatformGenesis::reset();
-
-  for (int i=0; i<4; i++) {
-    opChan[i]=DivPlatformOPN::OPNOpChannel();
-    opChan[i].std.setEngine(parent);
-    opChan[i].vol=127;
-    opChan[i].outVol=127;
-  }
-
-  lastExtChPan=3;
-
-  // channel 3 mode
-  immWrite(0x27,0x40);
-  extMode=true;
-}
-
 unsigned int DivPlatformGenesisExt::getMaxFreq(int ch) {
   if (ch>5) return DivPlatformGenesis::getMaxFreq(ch-3);
   return 0x3fff;

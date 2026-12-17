@@ -1154,11 +1154,8 @@ int DivPlatformYM2610B::getRegisterPoolSize() {
 }
 
 void DivPlatformYM2610B::reset() {
-  writes.clear();
-  memset(regPool,0,512);
-  if (dumpWrites) {
-    softReset();
-  }
+  DivPlatformOPN::reset();
+
   fm->reset();
   for (int i=0; i<16; i++) {
     chan[i]=DivPlatformOPN::OPNChannel();
@@ -1187,23 +1184,7 @@ void DivPlatformYM2610B::reset() {
   }
 
   lastBusy=60;
-  lfoValue=8;
   DivPlatformYM2610Base::reset();
-
-  delay=0;
-
-  extMode=false;
-
-  // LFO
-  immWrite(0x22,lfoValue);
-
-  // PCM volume
-  immWrite(0x101,0x3f); // A
-  immWrite(0x1b,0xff); // B
-
-  ay->reset();
-  ay->getRegisterWrites().clear();
-  ay->flushWrites();
 }
 
 int DivPlatformYM2610B::getOutputCount() {

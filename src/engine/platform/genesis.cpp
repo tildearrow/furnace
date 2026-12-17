@@ -1099,8 +1099,8 @@ void DivPlatformGenesis::softReset() {
 }
 
 void DivPlatformGenesis::reset() {
-  writes.clear();
-  memset(regPool,0,512);
+  DivPlatformOPN::reset();
+
   if (useYMFM==2) {
     dacShifter=0;
     o_bco=0;
@@ -1160,9 +1160,6 @@ void DivPlatformGenesis::reset() {
       break;
   }
   OPN2_SetMSW(&fm,msw?1:0);
-  if (dumpWrites) {
-    softReset();
-  }
   for (int i=0; i<10; i++) {
     chan[i]=OPNChannel(parent->song.compatFlags.linearPitch);
     if (i==csmChan) chan[i].pitchTable=&csmPitchTable;
@@ -1176,14 +1173,11 @@ void DivPlatformGenesis::reset() {
     pendingWrites[i]=-1;
   }
 
-  lfoValue=8;
   softPCMTimer=0;
-  extMode=false;
   flushFirst=false;
   dacWrite=-1;
   canWriteDAC=true;
   interruptSim=0;
-  delay=0;
 
   if (softPCM) {
     chan[5].dacMode=true;
@@ -1192,9 +1186,6 @@ void DivPlatformGenesis::reset() {
 
   // normal sample direction
   if (dumpWrites) addWrite(0xffff0003,0);
-
-  // LFO
-  immWrite(0x22,lfoValue);
 }
 
 int DivPlatformGenesis::getOutputCount() {

@@ -806,11 +806,8 @@ void DivPlatformYM2203::softReset() {
 }
 
 void DivPlatformYM2203::reset() {
-  writes.clear();
-  memset(regPool,0,256);
-  if (dumpWrites) {
-    softReset();
-  }
+  DivPlatformOPN::reset();
+
   OPN2_Reset(&fm_nuked);
   OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
   fm->reset();
@@ -875,17 +872,9 @@ void DivPlatformYM2203::reset() {
 
   lastBusy=60;
 
-  delay=0;
-
-  extMode=false;
-
   // set prescaler
   immWrite(0x2d,0xff);
   immWrite(prescale,0xff);
-
-  ay->reset();
-  ay->getRegisterWrites().clear();
-  ay->flushWrites();
 }
 
 int DivPlatformYM2203::getOutputCount() {
