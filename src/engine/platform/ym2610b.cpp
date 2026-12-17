@@ -1098,29 +1098,6 @@ void DivPlatformYM2610B::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2610B::muteChannel(int ch, bool mute) {
-  isMuted[ch]=mute;
-  if (ch>=psgChanOffs) { // PSG
-    DivPlatformYM2610Base::muteChannel(ch,mute);
-    return;
-  }
-  // FM
-  for (int j=0; j<4; j++) {
-    unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-    DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-    if (isMuted[ch] || !op.enable) {
-      rWrite(baseAddr+ADDR_TL,127);
-    } else {
-      if (KVS(ch,j)) {
-        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-      } else {
-        rWrite(baseAddr+ADDR_TL,op.tl);
-      }
-    }
-  }
-  rWrite(chanOffs[ch]+ADDR_LRAF,(isMuted[ch]?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
-}
-
 void DivPlatformYM2610B::forceIns() {
   for (int i=0; i<(psgChanOffs-isCSM); i++) {
     for (int j=0; j<4; j++) {
@@ -1231,32 +1208,6 @@ void DivPlatformYM2610B::reset() {
 
 int DivPlatformYM2610B::getOutputCount() {
   return 2;
-}
-
-void DivPlatformYM2610B::notifyInsChange(int ins) {
-  for (int i=0; i<17; i++) {
-    if (chan[i].ins==ins) {
-      chan[i].insChanged=true;
-    }
-  }
-  ay->notifyInsChange(ins);
-}
-
-void DivPlatformYM2610B::notifyInsDeletion(void* ins) {
-  ay->notifyInsDeletion(ins);
-  for (int i=0; i<(psgChanOffs-isCSM); i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-  for (int i=adpcmAChanOffs; i<chanNum; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-}
-
-void DivPlatformYM2610B::notifyPitchTable(int sample) {
-  logV("DivPlatformYM2610B::notifyPitchTable()");
-  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
-
-  ay->notifyPitchTable(sample);
 }
 
 void DivPlatformYM2610B::setSkipRegisterWrites(bool value) {

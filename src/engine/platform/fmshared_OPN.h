@@ -104,6 +104,16 @@ class DivOPNInterface: public ymfm::ymfm_interface {
       countB(0) {}
 };
 
+enum OPNChannelType {
+  OPN_CH_FM=0,
+  OPN_CH_EXTCH,
+  OPN_CH_PSG,
+  OPN_CH_ADPCM_A, // or RSS
+  OPN_CH_ADPCM_B,
+  OPN_CH_FM_DAC,
+  OPN_CH_CSM
+};
+
 /**
  * TODO: the big OPN refactor.
  * this class should be capable of handling:
@@ -205,16 +215,6 @@ class DivPlatformOPN: public DivPlatformFMBase {
         mask(true),
         hardReset(false) {}
     };
-
-    enum OPNChannelType {
-      OPN_CH_FM=0,
-      OPN_CH_EXTCH,
-      OPN_CH_PSG,
-      OPN_CH_ADPCM_A, // or RSS
-      OPN_CH_ADPCM_B,
-      OPN_CH_FM_DAC,
-      OPN_CH_CSM
-    };
     
     struct OPNChannelDef {
       OPNChannelType type;
@@ -224,6 +224,14 @@ class DivPlatformOPN: public DivPlatformFMBase {
         type(t),
         subIndex(sub) {}
     };
+    
+    enum OPNChipType {
+      OPN_YM2203,
+      OPN_YM2608,
+      OPN_YM2610,
+      OPN_YM2610B,
+      OPN_YM2612
+    };
 
     // shared channels
     OPNChannel chan[20];
@@ -232,7 +240,6 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannel csmChanActual[1];
     DivDispatchOscBuffer* oscBuf[20];
     bool isMuted[20];
-    bool isPSGMuted[3];
     bool isAMuted[6];
     bool isBMuted[1];
 
@@ -266,11 +273,13 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned short ssgVol;
     unsigned short fmVol;
     bool extSys, extMode, noExtMacros, sharedExtBlock;
-    bool fbAllOps, isMono, isRSS;
+    bool fbAllOps;
     unsigned char useCombo;
+    OPNChipType chipModel;
 
     DivConfig ayFlags;
 
+    DivPitchTableManager dacSamplePitchTable;
     DivPitchTable csmPitchTable;
 
     friend void putDispatchChip(void*,int);
@@ -279,7 +288,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     double NOTE_ADPCMB(int note);
     double NOTE_ADPCMB2(int note);
 
-    DivPlatformOPN(const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false, bool rss=false):
+    DivPlatformOPN(OPNChipType model, const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false, bool rss=false):
       DivPlatformFMBase(),
       fmFreqBase(f),
       fmDivBase(d),
@@ -293,9 +302,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
       noExtMacros(false),
       sharedExtBlock(false),
       fbAllOps(false),
-      isMono(mono),
-      isRSS(rss),
-      useCombo(0) {
+      useCombo(0),
+      chipModel(model) {
       // ADPCM-related
       sampleOffA=new unsigned int[32768];
       sampleOffB=new unsigned int[32768];
@@ -364,6 +372,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
     int dispatchADPCMB(DivCommand c);
     int dispatchCSM(DivCommand c);
 
+    void muteChannelFM(int ch, bool mute);
+
     virtual ~DivPlatformOPN() {
       delete[] sampleOffA;
       delete[] sampleOffB;
@@ -386,6 +396,9 @@ class DivPlatformOPN: public DivPlatformFMBase {
     void poke(std::vector<DivRegWrite>& wlist);
     virtual void reset();
     void muteChannel(int ch, bool mute);
+    void notifyInsChange(int ins);
+    void notifyInsDeletion(void* ins);
+    void notifyPitchTable(int sample=-1);
     // call init() at the beginning of your init() function.
     virtual int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     // call this quit() function at the very end.

@@ -277,12 +277,14 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
       break;
     }
     case DIV_CMD_FM_FMS: {
+      if (chipModel==OPN_YM2203) break;
       if (c.chan>=6) break;
       chan[c.chan].state.fms=c.value&7;
       rWrite(chanOffs[c.chan]+ADDR_LRAF,(IS_REALLY_MUTED(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_FM_AMS: {
+      if (chipModel==OPN_YM2203) break;
       if (c.chan>=6) break;
       chan[c.chan].state.ams=c.value&3;
       rWrite(chanOffs[c.chan]+ADDR_LRAF,(IS_REALLY_MUTED(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
@@ -640,6 +642,7 @@ int DivPlatformOPN::dispatchOp(DivCommand c) {
       break;
     }
     case DIV_CMD_SAMPLE_MODE: {
+      if (chipModel!=OPN_YM2612) break;
       // not ignored actually!
       if (!parent->song.compatFlags.ignoreDACModeOutsideIntendedChannel) {
         chan[5].dacMode=c.value;
@@ -687,11 +690,13 @@ int DivPlatformOPN::dispatchOp(DivCommand c) {
       break;
     }
     case DIV_CMD_FM_FMS: {
+      if (chipModel==OPN_YM2203) break;
       chan[2].state.fms=c.value&7;
       rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_FM_AMS: {
+      if (chipModel==OPN_YM2203) break;
       chan[2].state.ams=c.value&3;
       rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       break;
@@ -1070,11 +1075,11 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
       adpcmAChan[c.chan].macroInit(ins);
       if (!adpcmAChan[c.chan].std.vol.will) {
         adpcmAChan[c.chan].outVol=adpcmAChan[c.chan].vol;
-        if (isRSS) {
+        if (chipModel==OPN_YM2608) {
           immWrite(0x18+c.chan,isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
         }
       }
-      if (isRSS) {
+      if (chipModel==OPN_YM2608) {
         adpcmAChan[c.chan].active=true;
         adpcmAChan[c.chan].keyOn=true;
       } else {
@@ -1125,7 +1130,7 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
       if (!adpcmAChan[c.chan].std.vol.has) {
         adpcmAChan[c.chan].outVol=c.value;
       }
-      if (isRSS) {
+      if (chipModel==OPN_YM2608) {
         immWrite(0x18+(c.chan),isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
       } else {
         immWrite(0x108+(c.chan),isAMuted[c.chan]?0:((adpcmAChan[c.chan].pan<<6)|adpcmAChan[c.chan].outVol));
@@ -1135,7 +1140,7 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
     case DIV_CMD_ADPCMA_GLOBAL_VOLUME: {
       if (globalADPCMAVolume!=(c.value&0x3f)) {
         globalADPCMAVolume=c.value&0x3f;
-        if (isRSS) {
+        if (chipModel==OPN_YM2608) {
           immWrite(0x11,globalADPCMAVolume&0x3f);
         } else {
           immWrite(0x101,globalADPCMAVolume&0x3f);
@@ -1538,7 +1543,7 @@ void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
   }
   if (chan[ch].insChanged) {
     rWrite(chanOffs[ch]+ADDR_FB_ALG,(chan[ch].state.alg&7)|(chan[ch].state.fb<<3));
-    if (!isMono) {
+    if (chipModel!=OPN_YM2203) {
       rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
     }
   }
@@ -1581,7 +1586,9 @@ void DivPlatformOPN::commitStateExt(int ch, DivInstrument* ins) {
   }
   if (opChan[ch].insChanged) { // TODO how does this work?
     rWrite(chanOffs[2]+0xb0,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
-    rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
+    if (chipModel!=OPN_YM2203) {
+      rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
+    }
   }
 }
 
@@ -1702,7 +1709,7 @@ DivMacroInt* DivPlatformOPN::getChanMacroInt(int ch) {
 }
 
 unsigned short DivPlatformOPN::getPan(int ch) {
-  if (isMono) return 0;
+  if (chipModel==OPN_YM2203) return 0;
 
   switch (chTypes[ch]) {
     case OPN_CH_FM:
@@ -1769,50 +1776,169 @@ void DivPlatformOPN::reset() {
   // TODO
 }
 
+void DivPlatformOPN::muteChannelFM(int ch, bool mute) {
+  isMuted[ch]=mute;
+  if (ch<6) {
+    if (ch==5 && chipModel==OPN_YM2612) immWrite(0x2a,0x80);
+    for (int j=0; j<4; j++) {
+      unsigned short baseAddr=chanOffs[ch]|opOffs[j];
+      DivInstrumentFM::Operator& op=chan[ch].state.op[j];
+      if (isMuted[ch] || !op.enable) {
+        rWrite(baseAddr+ADDR_TL,127);
+      } else {
+        if (KVS(ch,j)) {
+          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
+        } else {
+          rWrite(baseAddr+ADDR_TL,op.tl);
+        }
+      }
+    }
+  } else {
+    ch=5;
+  }
+  if (chipModel!=OPN_YM2203) {
+    rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+  }
+}
+
 void DivPlatformOPN::muteChannel(int rootch, bool mute) {
   int ch=chSubIndexes[rootch];
   switch (chTypes[rootch]) {
     case OPN_CH_FM:
     case OPN_CH_FM_DAC:
-      isMuted[ch]=mute;
-      if (ch<6) {
-        if (ch==5) immWrite(0x2a,0x80);
-        for (int j=0; j<4; j++) {
-          unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-          DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-          if (isMuted[ch] || !op.enable) {
-            rWrite(baseAddr+ADDR_TL,127);
-          } else {
-            if (KVS(ch,j)) {
-              rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-            } else {
-              rWrite(baseAddr+ADDR_TL,op.tl);
-            }
-          }
-        }
-      } else {
-        ch=5;
-      }
-      rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+      muteChannelFM(ch,mute);
       break;
     case OPN_CH_EXTCH:
+      isOpMuted[ch]=mute;
+      muteChannelFM(2,IS_EXTCH_MUTED);
+      if (extMode) {
+        for (int i=0; i<4; i++) {
+          int ordch=orderedOps[i];
+          unsigned short baseAddr=chanOffs[2]|opOffs[ordch];
+          DivInstrumentFM::Operator op=chan[2].state.op[ordch];
+          if (isOpMuted[i] || !op.enable) {
+            rWrite(baseAddr+0x40,127);
+          } else {
+            rWrite(baseAddr+0x40,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[i].outVol&0x7f,127));
+          }
+        }
+
+        if (chipModel!=OPN_YM2203) {
+          rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
+        }
+      }
       break;
     case OPN_CH_PSG:
       ay->muteChannel(ch,mute);
       break;
     case OPN_CH_ADPCM_A:
+      isAMuted[ch]=mute;
+      if (chipModel==OPN_YM2608) {
+        immWrite(0x18+ch,isAMuted[ch]?0:((adpcmAChan[ch].pan<<6)|adpcmAChan[ch].outVol));
+      } else {
+        immWrite(0x108+ch,isAMuted[ch]?0:((adpcmAChan[ch].pan<<6)|adpcmAChan[ch].outVol));
+      }
       break;
     case OPN_CH_ADPCM_B:
+      isBMuted[ch]=mute;
+      if (chipModel==OPN_YM2608) {
+        immWrite(0x101,(isBMuted[ch]?0:(adpcmBChan[ch].pan<<6))|memConfig);
+      } else {
+        immWrite(0x11,isBMuted[ch]?0:(adpcmBChan[ch].pan<<6));
+      }
       break;
     case OPN_CH_CSM:
+      // CSM can't be muted
       break;
   }
 }
 
-int DivPlatformOPN::init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags) {
-  return 6;
+void DivPlatformOPN::notifyInsChange(int ins) {
+  // FM
+  for (int i=0; i<10; i++) {
+    if (chan[i].ins==ins) {
+      chan[i].insChanged=true;
+    }
+  }
+  // ExtCh
+  for (int i=0; i<4; i++) {
+    if (opChan[i].ins==ins) {
+      opChan[i].insChanged=true;
+    }
+  }
+  // SSG
+  ay->notifyInsChange(ins);
+  // ADPCM-A
+  for (int i=0; i<6; i++) {
+    if (adpcmAChan[i].ins==ins) {
+      adpcmAChan[i].insChanged=true;
+    }
+  }
+  // ADPCM-B
+  if (adpcmBChan[0].ins==ins) {
+    adpcmBChan[0].insChanged=true;
+  }
+  // CSM
+  if (csmChanActual[0].ins==ins) {
+    csmChanActual[0].insChanged=true;
+  }
+}
+
+void DivPlatformOPN::notifyInsDeletion(void* ins) {
+  // FM
+  for (int i=0; i<10; i++) {
+    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
+  }
+  // ExtCh
+  for (int i=0; i<4; i++) {
+    opChan[i].std.notifyInsDeletion((DivInstrument*)ins);
+  }
+  // SSG
+  ay->notifyInsDeletion(ins);
+  // ADPCM-A
+  for (int i=0; i<6; i++) {
+    adpcmAChan[i].std.notifyInsDeletion((DivInstrument*)ins);
+  }
+  // ADPCM-B
+  adpcmBChan[0].std.notifyInsDeletion((DivInstrument*)ins);
+  // CSM
+  csmChanActual[0].std.notifyInsDeletion((DivInstrument*)ins);
+}
+
+void DivPlatformOPN::notifyPitchTable(int sample) {
+  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
+  dacSamplePitchTable.update<OPNChannel>(chan,10,parent->song.tuning,1,1,0x3ffff,false,parent->song.compatFlags.linearPitch,sample);
+  ay->notifyPitchTable(sample);
+}
+
+int DivPlatformOPN::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
+  ayFlags.set("chipType",1);
+  parent=p;
+  dacSamplePitchTable.init(parent);
+
+  // set mute status
+  for (int i=0; i<10; i++) {
+    isMuted[i]=false;
+  }
+  for (int i=0; i<4; i++) {
+    isOpMuted[i]=false;
+  }
+  for (int i=0; i<6; i++) {
+    isAMuted[i]=false;
+  }
+  isBMuted[0]=false;
+  
+  // start SSG dispatch
+  // TODO: YM2610 uses chipClock,32,144. check?
+  ay=new DivPlatformAY8910(true,chipClock,ayDiv);
+  ay->setCore(0);
+  ay->init(p,3,sugRate,ayFlags);
+  ay->toggleRegisterDump(true);
+  return chanNum;
 }
 
 void DivPlatformOPN::quit() {
-
+  ay->quit();
+  delete ay;
+  dacSamplePitchTable.destroy<OPNChannel>(chan,10);
 }

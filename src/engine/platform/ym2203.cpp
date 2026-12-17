@@ -734,27 +734,6 @@ void DivPlatformYM2203::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2203::muteChannel(int ch, bool mute) {
-  isMuted[ch]=mute;
-  if (ch>(2+isCSM)) { // PSG
-    ay->muteChannel(ch-(3+isCSM),mute);
-    return;
-  }
-  for (int j=0; j<4; j++) {
-    unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-    DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-    if (isMuted[ch] || !op.enable) {
-      rWrite(baseAddr+ADDR_TL,127);
-    } else {
-      if (KVS(ch,j)) {
-        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-      } else {
-        rWrite(baseAddr+ADDR_TL,op.tl);
-      }
-    }
-  }
-}
-
 void DivPlatformYM2203::forceIns() {
   for (int i=0; i<3; i++) {
     for (int j=0; j<4; j++) {
@@ -913,28 +892,6 @@ int DivPlatformYM2203::getOutputCount() {
   return 1;
 }
 
-void DivPlatformYM2203::notifyInsChange(int ins) {
-  for (int i=0; i<7; i++) {
-    if (chan[i].ins==ins) {
-      chan[i].insChanged=true;
-    }
-  }
-  ay->notifyInsChange(ins);
-}
-
-void DivPlatformYM2203::notifyInsDeletion(void* ins) {
-  ay->notifyInsDeletion(ins);
-  for (int i=0; i<3; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-}
-
-void DivPlatformYM2203::notifyPitchTable(int sample) {
-  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
-
-  ay->notifyPitchTable(sample);
-}
-
 void DivPlatformYM2203::setSkipRegisterWrites(bool value) {
   DivDispatch::setSkipRegisterWrites(value);
   ay->setSkipRegisterWrites(value);
@@ -1020,21 +977,14 @@ void DivPlatformYM2203::setFlags(const DivConfig& flags) {
 }
 
 int DivPlatformYM2203::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-  ayFlags.set("chipType",1);
-  parent=p;
+  DivPlatformOPN::init(p,channels,sugRate,flags);
   dumpWrites=false;
   skipRegisterWrites=false;
   for (int i=0; i<7; i++) {
-    isMuted[i]=false;
     oscBuf[i]=new DivDispatchOscBuffer;
   }
   fm=new ymfm::ym2203(iface);
   fm->set_fidelity(ymfm::OPN_FIDELITY_MIN);
-  // YM2149, 2MHz
-  ay=new DivPlatformAY8910(true,chipClock,ayDiv);
-  ay->setCore(0);
-  ay->init(p,3,sugRate,ayFlags);
-  ay->toggleRegisterDump(true);
   setFlags(flags);
 
   reset();
@@ -1045,9 +995,8 @@ void DivPlatformYM2203::quit() {
   for (int i=0; i<7; i++) {
     delete oscBuf[i];
   }
-  ay->quit();
-  delete ay;
   delete fm;
+  DivPlatformOPN::quit();
 }
 
 DivPlatformYM2203::~DivPlatformYM2203() {

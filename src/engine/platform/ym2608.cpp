@@ -1086,36 +1086,6 @@ void DivPlatformYM2608::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2608::muteChannel(int ch, bool mute) {
-  isMuted[ch]=mute;
-  if (ch>(14+isCSM)) { // ADPCM-B
-    immWrite(0x101,(isMuted[ch]?0:(chan[ch].pan<<6))|memConfig);
-  }
-  if (ch>(8+isCSM)) { // ADPCM-A
-    immWrite(0x18+(ch-9),isMuted[ch]?0:((chan[ch].pan<<6)|chan[ch].outVol));
-    return;
-  }
-  if (ch>(5+isCSM)) { // PSG
-    ay->muteChannel(ch-(6+isCSM),mute);
-    return;
-  }
-  // FM
-  for (int j=0; j<4; j++) {
-    unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-    DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-    if (isMuted[ch] || !op.enable) {
-      rWrite(baseAddr+ADDR_TL,127);
-    } else {
-      if (KVS(ch,j)) {
-        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-      } else {
-        rWrite(baseAddr+ADDR_TL,op.tl);
-      }
-    }
-  }
-  rWrite(chanOffs[ch]+ADDR_LRAF,(isMuted[ch]?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
-}
-
 void DivPlatformYM2608::forceIns() {
   // FM
   for (int i=0; i<6; i++) {
@@ -1330,40 +1300,6 @@ int DivPlatformYM2608::getOutputCount() {
   return 2;
 }
 
-void DivPlatformYM2608::notifyInsChange(int ins) {
-  for (int i=0; i<6; i++) {
-    if (chan[i].ins==ins) {
-      chan[i].insChanged=true;
-    }
-    if (adpcmAChan[i].ins==ins) {
-      adpcmAChan[i].insChanged=true;
-    }
-  }
-  if (adpcmBChan[0].ins==ins) {
-    adpcmBChan[0].insChanged=true;
-  }
-  if (csmChanActual[0].ins==ins) {
-    csmChanActual[0].insChanged=true;
-  }
-  ay->notifyInsChange(ins);
-}
-
-void DivPlatformYM2608::notifyInsDeletion(void* ins) {
-  ay->notifyInsDeletion(ins);
-  for (int i=0; i<psgChanOffs; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-  for (int i=adpcmAChanOffs; i<chanNum; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-}
-
-void DivPlatformYM2608::notifyPitchTable(int sample) {
-  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
-
-  ay->notifyPitchTable(sample);
-}
-
 void DivPlatformYM2608::setSkipRegisterWrites(bool value) {
   DivDispatch::setSkipRegisterWrites(value);
   ay->setSkipRegisterWrites(value);
@@ -1510,24 +1446,17 @@ void DivPlatformYM2608::setFlags(const DivConfig& flags) {
 }
 
 int DivPlatformYM2608::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-  parent=p;
-  ayFlags.set("chipType",1);
+  DivPlatformOPN::init(p,channels,sugRate,flags);
   adpcmBMem=new unsigned char[getSampleMemCapacity(0)];
   adpcmBMemLen=0;
   iface.adpcmBMem=adpcmBMem;
   dumpWrites=false;
   skipRegisterWrites=false;
   for (int i=0; i<17; i++) {
-    isMuted[i]=false;
     oscBuf[i]=new DivDispatchOscBuffer;
   }
   fm=new ymfm::ym2608(iface);
   fm->set_fidelity(ymfm::OPN_FIDELITY_MIN);
-  // YM2149, 2MHz
-  ay=new DivPlatformAY8910(true,chipClock,ayDiv,48);
-  ay->setCore(0);
-  ay->init(p,3,sugRate,ayFlags);
-  ay->toggleRegisterDump(true);
   setFlags(flags);
   reset();
   return 17;
@@ -1554,11 +1483,13 @@ void DivPlatformYM2608::quit() {
   delete ay;
   delete fm;
   delete[] adpcmBMem;
+  DivPlatformOPN::quit();
 }
 
 // initialization of important arrays
 DivPlatformYM2608::DivPlatformYM2608(const std::initializer_list<OPNChannelDef>& chDef):
   DivPlatformOPN(
+    DivPlatformOPN::OPN_YM2608,
     chDef,
     9437184.0, 72, 32, false, true
   ),

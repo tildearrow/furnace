@@ -27,37 +27,32 @@
 class DivPlatformGenesisExt: public DivPlatformGenesis {
   friend void putDispatchChip(void*,int);
   friend void putDispatchChan(void*,int,int);
-  inline void commitStateExt(int ch, DivInstrument* ins);
   public:
-    int dispatch(DivCommand c);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     int mapVelocity(int ch, float vel);
     void reset();
     void forceIns();
     void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
-    void notifyInsChange(int ins);
-    void notifyInsDeletion(void* ins);
     unsigned int getMaxFreq(int ch);
     int getPortaFloor(int ch);
     void setCSMChannel(unsigned char ch);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformGenesisExt():
+    DivPlatformGenesisExt(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_EXTCH,  0},
+      {OPN_CH_EXTCH,  1},
+      {OPN_CH_EXTCH,  2},
+      {OPN_CH_EXTCH,  3},
+      {OPN_CH_CSM,    0},
+      {OPN_CH_FM,     3},
+      {OPN_CH_FM,     4},
+      {OPN_CH_FM_DAC, 5},
+      {OPN_CH_FM_DAC, 6}
+    }):
       DivPlatformGenesis(
-        {
-          {OPN_CH_FM,     0},
-          {OPN_CH_FM,     1},
-          {OPN_CH_EXTCH,  0},
-          {OPN_CH_EXTCH,  1},
-          {OPN_CH_EXTCH,  2},
-          {OPN_CH_EXTCH,  3},
-          {OPN_CH_CSM,    0},
-          {OPN_CH_FM,     3},
-          {OPN_CH_FM,     4},
-          {OPN_CH_FM_DAC, 5},
-          {OPN_CH_FM_DAC, 6}
-        }
+        chDef
       ) {}
     ~DivPlatformGenesisExt();
 };

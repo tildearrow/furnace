@@ -78,11 +78,7 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void reset();
     void forceIns();
     void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
     int getOutputCount();
-    void notifyInsChange(int ins);
-    virtual void notifyInsDeletion(void* ins);
-    void notifyPitchTable(int sample=-1);
     void setSkipRegisterWrites(bool val);
     const char** getRegisterSheet();
     const void* getSampleMem(int index);

@@ -35,8 +35,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     ymfm::ym2612::output_data out_ymfm;
     DivOPNInterface iface;
 
-    DivPitchTableManager samplePitchTable;
-
     int softPCMTimer;
 
     bool softPCM, canWriteDAC, msw;
@@ -76,14 +74,10 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void reset();
     void forceIns();
     void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
     int getOutputCount();
     void setYMFM(unsigned char use);
     float getPostAmp();
     void setFlags(const DivConfig& flags);
-    void notifyInsChange(int ins);
-    virtual void notifyInsDeletion(void* ins);
-    void notifyPitchTable(int sample=-1);
     void setSoftPCM(bool value);
     int getPortaFloor(int ch);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
@@ -99,6 +93,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
       {OPN_CH_CSM,    7}
     }):
       DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2612,
         chDef,
         9437184.0, 72, 32
       ) {}

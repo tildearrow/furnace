@@ -60,11 +60,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void reset();
     void forceIns();
     void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
     int getOutputCount();
-    void notifyInsChange(int ins);
-    virtual void notifyInsDeletion(void* ins);
-    void notifyPitchTable(int sample=-1);
     void setSkipRegisterWrites(bool val);
     const char** getRegisterSheet();
     void setFlags(const DivConfig& flags);
@@ -79,6 +75,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
       {OPN_CH_PSG,    2},
     }):
       DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2203,
         chDef,
         4720270.0, 36, 16, true
       ),

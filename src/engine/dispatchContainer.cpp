@@ -249,7 +249,18 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
       ((DivPlatformGenesis*)dispatch)->setSoftPCM(false);
       break;
     case DIV_SYSTEM_YM2612_EXT:
-      dispatch=new DivPlatformGenesisExt;
+      dispatch=new DivPlatformGenesisExt({
+        {OPN_CH_FM,     0},
+        {OPN_CH_FM,     1},
+        {OPN_CH_EXTCH,  0},
+        {OPN_CH_EXTCH,  1},
+        {OPN_CH_EXTCH,  2},
+        {OPN_CH_EXTCH,  3},
+        {OPN_CH_FM,     3},
+        {OPN_CH_FM,     4},
+        {OPN_CH_FM_DAC, 5},
+        {OPN_CH_FM_DAC, 6}
+      });
       if (isRender) {
         ((DivPlatformGenesisExt*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {

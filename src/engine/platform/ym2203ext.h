@@ -26,35 +26,30 @@
 
 class DivPlatformYM2203Ext: public DivPlatformYM2203 {
   friend void putDispatchChip(void*,int);
-  inline void commitStateExt(int ch, DivInstrument* ins);
   public:
-    int dispatch(DivCommand c);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     int mapVelocity(int ch, float vel);
     void reset();
     void forceIns();
     void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
-    void notifyInsChange(int ins);
-    void notifyInsDeletion(void* ins);
     unsigned int getMaxFreq(int ch);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
     void setCSM(bool isCSM);
-    DivPlatformYM2203Ext():
+    DivPlatformYM2203Ext(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_EXTCH,  0},
+      {OPN_CH_EXTCH,  1},
+      {OPN_CH_EXTCH,  2},
+      {OPN_CH_EXTCH,  3},
+      {OPN_CH_CSM,    0},
+      {OPN_CH_PSG,    0},
+      {OPN_CH_PSG,    1},
+      {OPN_CH_PSG,    2}
+    }):
       DivPlatformYM2203(
-        {
-          {OPN_CH_FM,     0},
-          {OPN_CH_FM,     1},
-          {OPN_CH_EXTCH,  0},
-          {OPN_CH_EXTCH,  1},
-          {OPN_CH_EXTCH,  2},
-          {OPN_CH_EXTCH,  3},
-          {OPN_CH_CSM,    0},
-          {OPN_CH_PSG,    0},
-          {OPN_CH_PSG,    1},
-          {OPN_CH_PSG,    2}
-        }
+        chDef
       ) {}
     ~DivPlatformYM2203Ext();
 };

@@ -978,30 +978,6 @@ void DivPlatformGenesis::tick(bool sysTick) {
   }
 }
 
-void DivPlatformGenesis::muteChannel(int ch, bool mute) {
-  isMuted[ch]=mute;
-  if (ch>6) return;
-  if (ch<6) {
-    if (ch==5) immWrite(0x2a,0x80);
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-      if (isMuted[ch] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(ch,j)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-    }
-  } else {
-    ch--;
-  }
-  rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
-}
-
 #define DRSLD2R(x) \
   if (chan[i].state.op[x].dr<dr) dr=chan[i].state.op[x].dr; \
   if (chan[i].state.op[x].sl<sl) sl=chan[i].state.op[x].sl; \
@@ -1225,25 +1201,6 @@ int DivPlatformGenesis::getOutputCount() {
   return 2;
 }
 
-void DivPlatformGenesis::notifyInsChange(int ins) {
-  for (int i=0; i<10; i++) {
-    if (chan[i].ins==ins) {
-      chan[i].insChanged=true;
-    }
-  }
-}
-
-void DivPlatformGenesis::notifyInsDeletion(void* ins) {
-  for (int i=0; i<10; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-}
-
-void DivPlatformGenesis::notifyPitchTable(int sample) {
-  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
-  samplePitchTable.update<OPNChannel>(chan,10,parent->song.tuning,1,1,0x3ffff,false,parent->song.compatFlags.linearPitch,sample);
-}
-
 int DivPlatformGenesis::getPortaFloor(int ch) {
   return 60;
 }
@@ -1320,14 +1277,12 @@ void DivPlatformGenesis::setFlags(const DivConfig& flags) {
 }
 
 int DivPlatformGenesis::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-  parent=p;
-  samplePitchTable.init(parent);
+  DivPlatformOPN::init(p,channels,sugRate,flags);
   dumpWrites=false;
   chipType=0;
   skipRegisterWrites=false;
   flushFirst=false;
   for (int i=0; i<10; i++) {
-    isMuted[i]=false;
     oscBuf[i]=new DivDispatchOscBuffer;
   }
   fm_ymfm=NULL;
@@ -1347,7 +1302,7 @@ void DivPlatformGenesis::quit() {
     delete oscBuf[i];
   }
   if (fm_ymfm!=NULL) delete fm_ymfm;
-  samplePitchTable.destroy<OPNChannel>(chan,10);
+  DivPlatformOPN::quit();
 }
 
 DivPlatformGenesis::~DivPlatformGenesis() {

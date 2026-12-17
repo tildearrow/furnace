@@ -189,21 +189,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       ay->flushWrites();
     }
 
-    void muteChannel(int ch, bool mute) {
-      isMuted[ch]=mute;
-      if (ch>=adpcmBChanOffs) { // ADPCM-B
-        immWrite(0x11,isMuted[ch]?0:(chan[ch].pan<<6));
-      }
-      if (ch>=adpcmAChanOffs) { // ADPCM-A
-        immWrite(0x108+(ch-adpcmAChanOffs),isMuted[ch]?0:((chan[ch].pan<<6)|chan[ch].outVol));
-        return;
-      }
-      if (ch>=psgChanOffs) { // PSG
-        ay->muteChannel(ch-psgChanOffs,mute);
-        return;
-      }
-    }
-
     int getOutputCount() {
       return 2;
     }
@@ -358,12 +343,10 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     }
 
     int init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-      parent=p;
-      ayFlags.set("chipType",1);
+      DivPlatformOPN::init(p,channels,sugRate,flags);
       dumpWrites=false;
       skipRegisterWrites=false;
       for (int i=0; i<17; i++) {
-        isMuted[i]=false;
         oscBuf[i]=new DivDispatchOscBuffer;
       }
       adpcmAMem=new unsigned char[getSampleMemCapacity(0)];
@@ -374,11 +357,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       iface.adpcmBMem=adpcmBMem;
       fm=new ymfm::ym2610b(iface);
       fm->set_fidelity(ymfm::OPN_FIDELITY_MED);
-      // YM2149, 2MHz
-      ay=new DivPlatformAY8910(true,chipClock,32,144);
-      ay->setCore(0);
-      ay->init(p,3,sugRate,ayFlags);
-      ay->toggleRegisterDump(true);
       setFlags(flags);
       return 0;
     }
@@ -387,14 +365,13 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       for (int i=0; i<17; i++) {
         delete oscBuf[i];
       }
-      ay->quit();
-      delete ay;
       delete[] adpcmAMem;
       delete[] adpcmBMem;
+      DivPlatformOPN::quit();
     }
 
     DivPlatformYM2610Base(const std::initializer_list<OPNChannelDef>& chDef):
-      DivPlatformOPN(chDef,9437184.0, 72, 32) {
+      DivPlatformOPN(DivPlatformOPN::OPN_YM2610,chDef,9437184.0, 72, 32) {
     }
     ~DivPlatformYM2610Base() {
     }
