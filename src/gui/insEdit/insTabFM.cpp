@@ -176,7 +176,7 @@ const char* esfmNoiseModeDescriptions[4]={
   _N("Noise disabled"),
   _N("Square + noise"),
   _N("Ringmod from OP3 + noise"),
-  _N("Ringmod from OP3 + double pitch ModInput\nWARNING - has emulation issues; subject to change")
+  _N("Ringmod from OP3 + cymbal phase noise")
 };
 
 const bool opIsOutput[8][4]={
