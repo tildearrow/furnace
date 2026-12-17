@@ -20,7 +20,7 @@ these apply to the instrument as a whole:
   - Normal: noise is disabled.
   - Snare: takes the snare noise generation mode from OPL. square + noise.
   - HiHat: ring modulates with operator 3 and adds noise.
-  - Top: ring modulates with operator 3 and TC phase noise.
+  - Top: ring modulates with operator 3 and top cymbal phase noise.
   - these are normally used for the drum channels in ESFM's OPL3 compatibility mode.
     - however, in ESFM, operator 4 can be modulated by operator 3, whereas in OPL3 drum mode the rhythm channels cannot be modulated.
 - **Octave**: sets the "block" of the frequency register, which affects note range and precision.
