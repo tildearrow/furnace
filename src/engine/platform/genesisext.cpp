@@ -335,20 +335,5 @@ void DivPlatformGenesisExt::setCSMChannel(unsigned char ch) {
   csmChan=ch;
 }
 
-int DivPlatformGenesisExt::init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags) {
-  DivPlatformGenesis::init(parent,channels,sugRate,flags);
-  for (int i=0; i<4; i++) {
-    isOpMuted[i]=false;
-  }
-  extSys=true;
-
-  reset();
-  return 13;
-}
-
-void DivPlatformGenesisExt::quit() {
-  DivPlatformGenesis::quit();
-}
-
 DivPlatformGenesisExt::~DivPlatformGenesisExt() {
 }

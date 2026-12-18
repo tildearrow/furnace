@@ -896,7 +896,7 @@ void DivPlatformGenesis::tick(bool sysTick) {
     }
   }
 
-  for (int i=0; i<csmChan; i++) {
+  for (int i=0; i<7; i++) {
     if (i==2 && extMode) continue;
     if (chan[i].freqChanged) {
       if (chan[i].rawFreq) {
@@ -959,7 +959,7 @@ void DivPlatformGenesis::tick(bool sysTick) {
   // hard reset handling
   if (mustHardReset) {
     immWrite(0xfffffffe,hardResetCycles-hardResetElapsed);
-    for (int i=0; i<csmChan; i++) {
+    for (int i=0; i<7; i++) {
       if (i==2 && extMode) continue;
       if ((chan[i].keyOn || chan[i].opMaskChanged) && chan[i].hardReset) {
         if (i<6) {

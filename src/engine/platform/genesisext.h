@@ -34,8 +34,6 @@ class DivPlatformGenesisExt: public DivPlatformGenesis {
     unsigned int getMaxFreq(int ch);
     int getPortaFloor(int ch);
     void setCSMChannel(unsigned char ch);
-    int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
-    void quit();
     DivPlatformGenesisExt(const std::initializer_list<OPNChannelDef>& chDef={
       {OPN_CH_FM,     0},
       {OPN_CH_FM,     1},

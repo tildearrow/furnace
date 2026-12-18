@@ -383,7 +383,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
       delete[] sampleLoaded[1];
     }
   public:
-    //void tick(bool sysTick=true);
+    virtual void tick(bool sysTick=true);
     int dispatch(DivCommand c);
     void setCombo(unsigned char combo);
     unsigned int getMaxFreq(int ch);

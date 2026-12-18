@@ -41,6 +41,10 @@ double DivPlatformOPN::NOTE_ADPCMB2(int note) {
   return NOTE_ADPCMB(note);
 }
 
+void DivPlatformOPN::tick(bool sysTick) {
+  logV("DON'T CALL ME");
+}
+
 int DivPlatformOPN::dispatchFM(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -1477,9 +1481,14 @@ int DivPlatformOPN::dispatchCSM(DivCommand c) {
   return 1;
 }
 
+static const char* chTypeNames[]={
+  "FM", "ExtCh", "SSG", "ADPCM-A", "ADPCM-B", "FMDAC", "CSM"
+};
+
 int DivPlatformOPN::dispatch(DivCommand c) {
   int ch=c.chan;
   c.chan=chSubIndexes[ch];
+  logV("dispatch: %d -> %s:%d",ch,chTypeNames[chTypes[ch]],c.chan);
   switch (chTypes[ch]) {
     case OPN_CH_FM:
       return dispatchFM(c);
@@ -1507,6 +1516,7 @@ int DivPlatformOPN::dispatch(DivCommand c) {
 }
 
 void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
+  logV("state commit (%d)",ch);
   if (chan[ch].insChanged) {
     chan[ch].state=ins->fm;
     chan[ch].opMask=
@@ -1544,6 +1554,7 @@ void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
   if (chan[ch].insChanged) {
     rWrite(chanOffs[ch]+ADDR_FB_ALG,(chan[ch].state.alg&7)|(chan[ch].state.fb<<3));
     if (chipModel!=OPN_YM2203) {
+      logV("LRAF");
       rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
     }
   }
