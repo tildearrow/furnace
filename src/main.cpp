@@ -96,6 +96,10 @@ int subsong=-1;
 DivCSOptions csExportOptions;
 DivAudioExportOptions exportOptions;
 DivConfig romExportConfig;
+#ifdef WITH_JSON
+String jsonOutName;
+std::map<String,String> jsonExportCommandLineConf;
+#endif  // WITH_JSON
 
 #ifdef HAVE_GUI
 bool consoleMode=false;
@@ -621,6 +625,27 @@ TAParamResult pTxtOut(String val) {
   return TA_PARAM_SUCCESS;
 }
 
+#ifdef WITH_JSON
+TAParamResult pJsonOut(String val) {
+  jsonOutName=val;
+  e.setAudio(DIV_AUDIO_DUMMY);
+  return TA_PARAM_SUCCESS;
+}
+
+TAParamResult pJsonConf(String val) {
+  size_t eqSplit=val.find_first_of('=');
+  if (eqSplit==String::npos) {
+    logE("invalid jsonconf parameter, must contain '=' as in: <key>=<value>");
+    return TA_PARAM_ERROR;
+  }
+
+  String key=val.substr(0,eqSplit);
+  String param=val.substr(eqSplit+1);
+  jsonExportCommandLineConf[key]=param;
+  return TA_PARAM_SUCCESS;
+}
+#endif  // WITH_JSON
+
 bool needsValue(String param) {
   for (size_t i=0; i<params.size(); i++) {
     if (params[i].name==param) {
@@ -647,6 +672,10 @@ void initParams() {
   params.push_back(TAParam("r","romout",true,pROMOut,"<filename|path>","export ROM file, or path for multi-file export"));
   params.push_back(TAParam("R","romconf",true,pROMConf,"<key>=<value>","set configuration parameter for ROM export"));
   params.push_back(TAParam("t","txtout",true,pTxtOut,"<filename>","export as text file"));
+#ifdef WITH_JSON
+  params.push_back(TAParam("j","jsonout",true,pJsonOut,"<filename>","export as JSON file"));
+  params.push_back(TAParam("J","jsonconf",true,pJsonConf,"<key>=<value>","set configuration parameters for JSON export"));
+#endif  // WITH_JSON
   params.push_back(TAParam("L","loglevel",true,pLogLevel,"debug|info|warning|error","set the log level (info by default)"));
   params.push_back(TAParam("v","view",true,pView,"pattern|commands|nothing","set visualization (nothing by default)"));
   params.push_back(TAParam("i","info",false,pInfo,"","get info about a song"));
@@ -700,6 +729,18 @@ static void handleTermGUI(int) {
 #endif
 #endif
 
+static bool isOutputMode() {
+#ifdef WITH_JSON
+  if (jsonOutName!="") return true;
+#endif  // WITH_JSON
+  if (outName!="") return true;
+  if (vgmOutName!="") return true;
+  if (cmdOutName!="") return true;
+  if (romOutName!="") return true;
+  if (txtOutName!="") return true;
+  return false;
+}
+
 // TODO: CoInitializeEx on Windows?
 // TODO: add crash log
 int main(int argc, char** argv) {
@@ -746,6 +787,9 @@ int main(int argc, char** argv) {
   cmdOutName="";
   romOutName="";
   txtOutName="";
+#ifdef WITH_JSON
+  jsonOutName="";
+#endif  // WITH_JSON
 
   // load config for locale
   e.prePreInit();
@@ -913,7 +957,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  const bool outputMode = outName!="" || vgmOutName!="" || cmdOutName!="" || romOutName!="" || txtOutName!="";
+  const bool outputMode = isOutputMode();
 
   if (fileName.empty() && (benchMode || infoMode || outputMode)) {
     logE("provide a file!");
@@ -1147,6 +1191,7 @@ int main(int argc, char** argv) {
     }
     if (txtOutName!="") {
       e.setConsoleMode(true);
+
       SafeWriter* w=e.saveText(false);
       if (w!=NULL) {
         FILE* f=ps_fopen(txtOutName.c_str(),"wb");
@@ -1162,6 +1207,51 @@ int main(int argc, char** argv) {
         reportError(_("could not write text!"));
       }
     }
+#ifdef WITH_JSON
+    if (jsonOutName!="") {
+      e.setConsoleMode(true);
+// DivJSONExportOptions is not based around std::map or any other key/value
+// store so we use jsonExportCommandLineConf to construct a temporary config
+// for export purposes here.
+      DivJSONExportOptions jsonExportOptions;
+
+      // Macro to set a bool if defined in the configuration map.
+#define JSON_CFG_XSTR(s) JSON_CFG_STR(s)
+#define JSON_CFG_STR(s) #s
+#define JSON_CFG_BOOL_MAP(optionName) \
+      do { if (jsonExportCommandLineConf.find(JSON_CFG_XSTR(optionName))!=jsonExportCommandLineConf.cend()) \
+          jsonExportOptions.optionName=(jsonExportCommandLineConf[JSON_CFG_XSTR(optionName)]!="false"); } while (false)
+      JSON_CFG_BOOL_MAP(jsonPretty);
+      JSON_CFG_BOOL_MAP(exportMetadata);
+      JSON_CFG_BOOL_MAP(exportChips);
+      JSON_CFG_BOOL_MAP(exportOrders);
+      JSON_CFG_BOOL_MAP(exportPatterns);
+      JSON_CFG_BOOL_MAP(exportInstruments);
+      JSON_CFG_BOOL_MAP(exportWaves);
+      JSON_CFG_BOOL_MAP(exportSamples);
+      JSON_CFG_BOOL_MAP(exportCompatFlags);
+      JSON_CFG_BOOL_MAP(optimizePatterns);
+#undef JSON_CFG_XSTR
+#undef JSON_CFG_STR
+#undef JSON_CFG_BOOL_MAP
+
+      SafeWriter* w=e.saveJSON(&jsonExportOptions);
+
+      if (w!=NULL) {
+        FILE* f=ps_fopen(jsonOutName.c_str(),"wb");
+        if (f!=NULL) {
+          fwrite(w->getFinalBuf(),1,w->size(),f);
+          fclose(f);
+        } else {
+          reportError(fmt::sprintf(_("could not open file! (%s)"),strerror(errno)));
+        }
+        w->finish();
+        delete w;
+      } else {
+        reportError(_("could not write JSON!"));
+      }
+    }
+#endif  // WITH_JSON
     finishLogFile();
     return 0;
   }
