@@ -3,7 +3,7 @@
  *
  * Copyright (C) 2013-2020 Nuke.YKT
  * Copyright (C) 2026 Tony Gies (Nuked-OPL3-fast modifications)
- *
+ * 
  * This file is part of Nuked OPL3.
  *
  * Nuked OPL3 is free software: you can redistribute it and/or modify
@@ -191,7 +191,9 @@ struct _opl3_channel {
 
     uint8_t chtype;
     uint16_t f_num;
+    uint16_t f_num_reg;
     uint8_t block;
+    uint8_t block_reg;
     uint8_t fb;
     uint8_t con;
     uint8_t alg;
