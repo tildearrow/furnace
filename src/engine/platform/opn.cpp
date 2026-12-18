@@ -1772,6 +1772,58 @@ void DivPlatformOPN::poke(std::vector<DivRegWrite>& wlist) {
   for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
 }
 
+unsigned char* DivPlatformOPN::getRegisterPool() {
+  return regPool;
+}
+
+int DivPlatformOPN::getRegisterPoolSize() {
+  return (chipModel==OPN_YM2203)?256:512;
+}
+
+void DivPlatformOPN::softReset() {
+  if (chipModel!=OPN_YM2612) {
+    // reset AY
+    immWrite(7,0x3f);
+    immWrite(8,0);
+    immWrite(9,0);
+    immWrite(10,0);
+  }
+
+  // reset OPN
+  for (int i=0; i<3; i++) { // set SL and RR to highest
+    immWrite(0x80+i,0xff);
+    immWrite(0x84+i,0xff);
+    immWrite(0x88+i,0xff);
+    immWrite(0x8c+i,0xff);
+  }
+  for (int i=0; i<3; i++) { // note off
+    immWrite(0x28,i);
+  }
+
+  if (chipModel!=OPN_YM2203) {
+    // reset OPN2
+    for (int i=0; i<3; i++) { // set SL and RR to highest
+      immWrite(0x180+i,0xff);
+      immWrite(0x184+i,0xff);
+      immWrite(0x188+i,0xff);
+      immWrite(0x18c+i,0xff);
+    }
+    for (int i=0; i<3; i++) { // note off
+      immWrite(0x28,4+i);
+    }
+  }
+
+  if (chipModel==OPN_YM2610) {
+    // reset sample
+    immWrite(0x100,0xbf);
+  }
+
+  if (chipModel==OPN_YM2612) {
+    immWrite(0x2b,0); // disable DAC
+  }
+}
+
+
 void DivPlatformOPN::reset() {
   writes.clear();
   memset(regPool,0,512);
@@ -1808,6 +1860,9 @@ void DivPlatformOPN::reset() {
     adpcmAChan[i].std.setEngine(parent);
     adpcmAChan[i].vol=0x1f;
   }
+  writeADPCMAOff=0;
+  writeADPCMAOn=0;
+  globalADPCMAVolume=0x3f;
 
   // CSM reset
   csmChanActual[0]=DivPlatformOPN::OPNChannel();
@@ -1852,6 +1907,159 @@ void DivPlatformOPN::reset() {
     immWrite(0x101,globalADPCMAVolume); // A
     immWrite(0x1b,0xff); // B
   }
+
+  // YM2203/2608-specific init
+  if (chipModel==OPN_YM2608) {
+    // enable 6 channel mode
+    immWrite(0x29,0x80);
+  }
+
+  if (chipModel==OPN_YM2203 || chipModel==OPN_YM2608) {
+    // set prescaler
+    immWrite(0x2d,0xff);
+    immWrite(prescale,0xff);
+  }
+}
+
+#define DRSLD2R(x) \
+  if (chan[i].state.op[x].dr<dr) dr=chan[i].state.op[x].dr; \
+  if (chan[i].state.op[x].sl<sl) sl=chan[i].state.op[x].sl; \
+  if (chan[i].state.op[x].d2r<d2r) d2r=chan[i].state.op[x].d2r;
+
+void DivPlatformOPN::forceIns() {
+  // FM
+  for (int i=0; i<((chipModel==OPN_YM2203)?3:6); i++) {
+    for (int j=0; j<4; j++) {
+      unsigned short baseAddr=chanOffs[i]|opOffs[j];
+      DivInstrumentFM::Operator& op=chan[i].state.op[j];
+
+      if (i==2 && extMode) { // extended channel
+        if (isOpMuted[orderedOps[j]] || !op.enable) {
+          rWrite(baseAddr+0x40,127);
+        } else {
+          rWrite(baseAddr+0x40,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[orderedOps[j]].outVol&0x7f,127));
+        }
+      } else {
+        if (isMuted[i] || !op.enable) {
+          rWrite(baseAddr+ADDR_TL,127);
+        } else {
+          if (KVS(i,j)) {
+            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
+          } else {
+            rWrite(baseAddr+ADDR_TL,op.tl);
+          }
+        }
+      }
+
+      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
+      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
+    }
+    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
+
+    if (chipModel!=OPN_YM2203) {
+      if (i==2 && extMode) {
+        rWrite(chanOffs[i]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(lastExtChPan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+      } else {
+       rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+      }
+    }
+
+    if (chan[i].active) {
+      bool sustained=false;
+      unsigned char dr=chan[i].state.op[3].dr;
+      unsigned char sl=chan[i].state.op[3].sl;
+      unsigned char d2r=chan[i].state.op[3].d2r;
+
+      switch (chan[i].state.alg&7) {
+        case 4:
+          DRSLD2R(2);
+          break;
+        case 5:
+        case 6:
+          DRSLD2R(2);
+          DRSLD2R(1);
+          break;
+        case 7:
+          DRSLD2R(2);
+          DRSLD2R(1);
+          DRSLD2R(3);
+          break;
+      }
+
+      if (dr<2 || (sl<15 && d2r<2)) sustained=true;
+      if ((i<5 || !chan[i].dacMode) && sustained) {
+        chan[i].keyOn=true;
+        chan[i].freqChanged=true;
+      }
+    }
+  }
+
+  if (extSys) {
+    for (int i=0; i<4; i++) {
+      opChan[i].insChanged=true;
+      if (opChan[i].active) {
+        opChan[i].keyOn=true;
+        opChan[i].freqChanged=true;
+      }
+    }
+    if (extMode && csmChanActual[0].active) { // CSM
+      csmChanActual[0].insChanged=true;
+      csmChanActual[0].freqChanged=true;
+      csmChanActual[0].keyOn=true;
+    }
+    if (!extMode) {
+      immWrite(0x27,0x00);
+    }
+  }
+
+  if (chipModel==OPN_YM2608) {
+    // RSS
+    immWrite(0x11,globalADPCMAVolume&0x3f);
+    for (int i=0; i<6; i++) {
+      adpcmAChan[i].insChanged=true;
+      immWrite(0x18+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
+    }
+
+    // ADPCM
+    adpcmBChan[0].insChanged=true;
+    immWrite(0x10b,adpcmBChan[0].outVol);
+  }
+
+  if (chipModel==OPN_YM2610) {
+    immWrite(0x101,globalADPCMAVolume&0x3f);
+    for (int i=0; i<6; i++) {
+      adpcmAChan[i].insChanged=true;
+    }
+
+    // TODO: ADPCM-B state should be forced as well
+  }
+
+  if (chipModel==OPN_YM2612) {
+    // reset DAC
+    immWrite(0x2b,0x00);
+    if (chan[5].dacMode) {
+      chan[5].dacSample=-1;
+      chan[6].dacSample=-1;
+    }
+  } else {
+    // SSG
+    ay->forceIns();
+    ay->flushWrites();
+    for (DivRegWrite& i: ay->getRegisterWrites()) {
+      if (i.addr>15) continue;
+      immWrite(i.addr&15,i.val);
+    }
+    ay->getRegisterWrites().clear();
+  }
+
+  if (chipModel==OPN_YM2203) {
+    immWrite(0x22,lfoValue);
+  }
+  flushFirst=true;
 }
 
 void DivPlatformOPN::muteChannelFM(int ch, bool mute) {

@@ -68,11 +68,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     DivSamplePos getSamplePos(int ch);
     DivDispatchOscBuffer* getOscBuffer(int chan);
-    unsigned char* getRegisterPool();
-    int getRegisterPoolSize();
-    void softReset();
     void reset();
-    void forceIns();
     void tick(bool sysTick=true);
     int getOutputCount();
     void setYMFM(unsigned char use);

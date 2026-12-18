@@ -296,7 +296,6 @@ void DivPlatformYM2610::acquire_combo(short** buf, size_t len) {
               regPool[w.addr&0x1ff]=w.val;
               writes.pop_front();
             } else {
-              lastBusy++;
               if (fm_nuked.write_busy==0) {
                 OPN2_Write(&fm_nuked,0x0+((w.addr>>8)<<1),w.addr);
                 w.addrOrVal=true;
@@ -1029,93 +1028,8 @@ void DivPlatformYM2610::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2610::forceIns() {
-  for (int i=0; i<(psgChanOffs-isCSM); i++) {
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      if (isMuted[i] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(i,j)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    rWrite(chanOffs[i]+ADDR_LRAF,(isMuted[i]?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
-    if (chan[i].active) {
-      chan[i].keyOn=true;
-      chan[i].freqChanged=true;
-    }
-  }
-  immWrite(0x101,globalADPCMAVolume&0x3f);
-  immWrite(0x22,lfoValue);
-  for (int i=adpcmAChanOffs; i<=adpcmBChanOffs; i++) {
-    chan[i].insChanged=true;
-  }
-
-  ay->forceIns();
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-}
-
 DivDispatchOscBuffer* DivPlatformYM2610::getOscBuffer(int ch) {
   return oscBuf[ch];
-}
-
-unsigned char* DivPlatformYM2610::getRegisterPool() {
-  return regPool;
-}
-
-int DivPlatformYM2610::getRegisterPoolSize() {
-  return 512;
-}
-
-void DivPlatformYM2610::reset() {
-  DivPlatformOPN::reset();
-
-  fm->reset();
-  for (int i=0; i<15; i++) {
-    chan[i]=DivPlatformOPN::OPNChannel();
-    // TODO: 16??????
-    if (i==csmChan) chan[i].pitchTable=&csmPitchTable;
-    chan[i].std.setEngine(parent);
-  }
-  for (int i=0; i<(psgChanOffs-isCSM); i++) {
-    chan[i].vol=0x7f;
-    chan[i].outVol=0x7f;
-  }
-  for (int i=psgChanOffs; i<adpcmAChanOffs; i++) {
-    chan[i].vol=0x0f;
-    chan[i].outVol=0x0f;
-  }
-  for (int i=adpcmAChanOffs; i<adpcmBChanOffs; i++) {
-    chan[i].vol=0x1f;
-    chan[i].outVol=0x1f;
-  }
-  chan[adpcmBChanOffs].vol=0xff;
-  chan[adpcmBChanOffs].outVol=0xff;
-
-  for (int i=0; i<512; i++) {
-    oldWrites[i]=-1;
-    pendingWrites[i]=-1;
-  }
-
-  lastBusy=60;
-  DivPlatformYM2610Base::reset();
 }
 
 int DivPlatformYM2610::getOutputCount() {

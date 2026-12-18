@@ -270,6 +270,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned char csmChan;
     unsigned char lfoValue;
     unsigned char lastExtChPan;
+    unsigned char prescale;
     unsigned short ssgVol;
     unsigned short fmVol;
     bool extSys, extMode, noExtMacros, sharedExtBlock;
@@ -295,6 +296,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
       ayDiv(a),
       lfoValue(0),
       lastExtChPan(3),
+      prescale(0x2d),
       ssgVol(128),
       fmVol(256),
       extSys(false),
@@ -394,7 +396,11 @@ class DivPlatformOPN: public DivPlatformFMBase {
     bool keyOffAffectsPorta(int ch);
     void poke(unsigned int addr, unsigned short val);
     void poke(std::vector<DivRegWrite>& wlist);
+    unsigned char* getRegisterPool();
+    int getRegisterPoolSize();
+    void softReset();
     virtual void reset();
+    void forceIns();
     void muteChannel(int ch, bool mute);
     void notifyInsChange(int ins);
     void notifyInsDeletion(void* ins);

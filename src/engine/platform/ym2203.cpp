@@ -209,7 +209,6 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
               regPool[w.addr&0xff]=w.val;
               writes.pop_front();
             } else {
-              lastBusy++;
               if (fm_nuked.write_busy==0) {
                 OPN2_Write(&fm_nuked,0x0,w.addr);
                 w.addrOrVal=true;
@@ -734,75 +733,8 @@ void DivPlatformYM2203::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2203::forceIns() {
-  for (int i=0; i<3; i++) {
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      if (isMuted[i] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(i,j)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    if (chan[i].active) {
-      chan[i].keyOn=true;
-      chan[i].freqChanged=true;
-    }
-  }
-  for (int i=(3+isCSM); i<(6+isCSM); i++) {
-    chan[i].insChanged=true;
-  }
-
-  ay->forceIns();
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-}
-
 DivDispatchOscBuffer* DivPlatformYM2203::getOscBuffer(int ch) {
   return oscBuf[ch];
-}
-
-unsigned char* DivPlatformYM2203::getRegisterPool() {
-  return regPool;
-}
-
-int DivPlatformYM2203::getRegisterPoolSize() {
-  return 256;
-}
-
-void DivPlatformYM2203::softReset() {
-  // reset AY
-  immWrite(7,0x3f);
-  immWrite(8,0);
-  immWrite(9,0);
-  immWrite(10,0);
-
-  // reset OPN
-  for (int i=0; i<3; i++) { // set SL and RR to highest
-    immWrite(0x80+i,0xff);
-    immWrite(0x84+i,0xff);
-    immWrite(0x88+i,0xff);
-    immWrite(0x8c+i,0xff);
-  }
-  for (int i=0; i<3; i++) { // note off
-    immWrite(0x28,i);
-  }
 }
 
 void DivPlatformYM2203::reset() {
@@ -812,23 +744,6 @@ void DivPlatformYM2203::reset() {
   OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
   fm->reset();
   memset(&fm_lle,0,sizeof(fmopna_t));
-  for (int i=0; i<7; i++) {
-    chan[i]=DivPlatformOPN::OPNChannel();
-    if (i==csmChan) chan[i].pitchTable=&csmPitchTable;
-    chan[i].std.setEngine(parent);
-  }
-  for (int i=0; i<3; i++) { // check back later / me from future: wha?
-    chan[i].vol=0x7f;
-    chan[i].outVol=0x7f;
-  }
-  for (int i=(3+isCSM); i<(6+isCSM); i++) {
-    chan[i].vol=0x0f;
-  }
-
-  for (int i=0; i<256; i++) {
-    oldWrites[i]=-1;
-    pendingWrites[i]=-1;
-  }
 
   if (useCombo==2) {
     fm_lle.input.cs=1;
@@ -869,12 +784,6 @@ void DivPlatformYM2203::reset() {
     lastSH2=false;
     lastS=false;
   }
-
-  lastBusy=60;
-
-  // set prescaler
-  immWrite(0x2d,0xff);
-  immWrite(prescale,0xff);
 }
 
 int DivPlatformYM2203::getOutputCount() {

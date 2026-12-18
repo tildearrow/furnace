@@ -41,7 +41,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
     bool lastSH2;
     bool lastS;
 
-    unsigned char prescale, nukedMult;
+    unsigned char nukedMult;
 
     friend void putDispatchChip(void*,int);
 
@@ -54,11 +54,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     DivDispatchOscBuffer* getOscBuffer(int chan);
-    unsigned char* getRegisterPool();
-    int getRegisterPoolSize();
-    void softReset();
     void reset();
-    void forceIns();
     void tick(bool sysTick=true);
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
@@ -79,7 +75,6 @@ class DivPlatformYM2203: public DivPlatformOPN {
         chDef,
         4720270.0, 36, 16, true
       ),
-      prescale(0x2d),
       isCSM(0) {}
     ~DivPlatformYM2203();
 };

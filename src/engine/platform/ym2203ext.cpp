@@ -280,67 +280,6 @@ void DivPlatformYM2203Ext::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2203Ext::forceIns() {
-  for (int i=0; i<3; i++) {
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      if (i==2 && extMode) { // extended channel
-        if (isOpMuted[orderedOps[j]] || !op.enable) {
-          rWrite(baseAddr+0x40,127);
-        } else {
-          rWrite(baseAddr+0x40,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[orderedOps[j]].outVol&0x7f,127));
-        }
-      } else {
-        if (isMuted[i]) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(i,j)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    if (chan[i].active) {
-      chan[i].keyOn=true;
-      chan[i].freqChanged=true;
-    }
-  }
-
-  ay->forceIns();
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-  for (int i=0; i<4; i++) {
-    opChan[i].insChanged=true;
-    if (opChan[i].active) {
-      opChan[i].keyOn=true;
-      opChan[i].freqChanged=true;
-    }
-  }
-
-  if (extMode && chan[csmChan].active) { // CSM
-    chan[csmChan].insChanged=true;
-    chan[csmChan].freqChanged=true;
-    chan[csmChan].keyOn=true;
-  }
-  if (!extMode) {
-    immWrite(0x27,0x00);
-  }
-}
-
 DivDispatchOscBuffer* DivPlatformYM2203Ext::getOscBuffer(int ch) {
   if (ch>=6) return oscBuf[ch-3];
   if (ch<3) return oscBuf[ch];

@@ -342,7 +342,6 @@ void DivPlatformYM2608::acquire_combo(short** buf, size_t len) {
               regPool[w.addr&0x1ff]=w.val;
               writes.pop_front();
             } else {
-              lastBusy++;
               if (fm_nuked.write_busy==0) {
                 OPN2_Write(&fm_nuked,0x0+((w.addr>>8)<<1),w.addr);
                 w.addrOrVal=true;
@@ -1086,95 +1085,8 @@ void DivPlatformYM2608::tick(bool sysTick) {
   }
 }
 
-void DivPlatformYM2608::forceIns() {
-  // FM
-  for (int i=0; i<6; i++) {
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      if (isMuted[i] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(i,j)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    rWrite(chanOffs[i]+ADDR_LRAF,(isMuted[i]?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
-    if (chan[i].active) {
-      chan[i].keyOn=true;
-      chan[i].freqChanged=true;
-    }
-  }
-
-  // RSS
-  immWrite(0x11,globalADPCMAVolume&0x3f);
-  immWrite(0x22,lfoValue);
-  for (int i=0; i<6; i++) {
-    adpcmAChan[i].insChanged=true;
-    immWrite(0x18+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
-  }
-  adpcmBChan[0].insChanged=true;
-  immWrite(0x10b,adpcmBChan[0].outVol);
-
-  ay->forceIns();
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-}
-
 DivDispatchOscBuffer* DivPlatformYM2608::getOscBuffer(int ch) {
   return oscBuf[ch];
-}
-
-unsigned char* DivPlatformYM2608::getRegisterPool() {
-  return regPool;
-}
-
-int DivPlatformYM2608::getRegisterPoolSize() {
-  return 512;
-}
-
-void DivPlatformYM2608::softReset() {
-  // reset AY
-  immWrite(7,0x3f);
-  immWrite(8,0);
-  immWrite(9,0);
-  immWrite(10,0);
-
-  // reset OPN
-  for (int i=0; i<3; i++) { // set SL and RR to highest
-    immWrite(0x80+i,0xff);
-    immWrite(0x84+i,0xff);
-    immWrite(0x88+i,0xff);
-    immWrite(0x8c+i,0xff);
-  }
-  for (int i=0; i<3; i++) { // note off
-    immWrite(0x28,i);
-  }
-
-  // reset OPN2
-  for (int i=0; i<3; i++) { // set SL and RR to highest
-    immWrite(0x180+i,0xff);
-    immWrite(0x184+i,0xff);
-    immWrite(0x188+i,0xff);
-    immWrite(0x18c+i,0xff);
-  }
-  for (int i=0; i<3; i++) { // note off
-    immWrite(0x28,4+i);
-  }
 }
 
 void DivPlatformYM2608::reset() {
@@ -1184,31 +1096,6 @@ void DivPlatformYM2608::reset() {
   OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
   fm->reset();
   memset(&fm_lle,0,sizeof(fmopna_t));
-  for (int i=0; i<6; i++) {
-    chan[i]=DivPlatformOPN::OPNChannel();
-    chan[i].std.setEngine(parent);
-
-    adpcmAChan[i]=DivPlatformOPN::OPNChannel();
-    adpcmAChan[i].std.setEngine(parent);
-  }
-  csmChanActual[0]=DivPlatformOPN::OPNChannel();
-  csmChanActual[0].pitchTable=&csmPitchTable;
-  csmChanActual[0].std.setEngine(parent);
-  for (int i=0; i<6; i++) {
-    chan[i].vol=0x7f;
-    chan[i].outVol=0x7f;
-  }
-  for (int i=0; i<6; i++) {
-    adpcmAChan[i].vol=0x1f;
-  }
-  adpcmBChan[0]=DivPlatformOPN::OPNChannel();
-  adpcmBChan[0].std.setEngine(parent);
-  adpcmBChan[0].vol=0xff;
-
-  for (int i=0; i<512; i++) {
-    oldWrites[i]=-1;
-    pendingWrites[i]=-1;
-  }
 
   if (useCombo==2) {
     fm_lle.input.cs=1;
@@ -1253,27 +1140,12 @@ void DivPlatformYM2608::reset() {
     adMemAddr=0;
   }
 
-  lastBusy=60;
-  writeADPCMAOff=0;
-  writeADPCMAOn=0;
-  globalADPCMAVolume=0x3f;
   rssCycle=0;
   rssSubCycle=0;
 
   for (int i=0; i<6; i++) {
     rssOut[i]=0;
   }
-
-  // enable 6 channel mode
-  immWrite(0x29,0x80);
-
-  if (dumpWrites) {
-    softReset();
-  }
-
-  // set prescaler
-  immWrite(0x2d,0xff);
-  immWrite(prescale,0xff);
 }
 
 int DivPlatformYM2608::getOutputCount() {
@@ -1473,7 +1345,6 @@ DivPlatformYM2608::DivPlatformYM2608(const std::initializer_list<OPNChannelDef>&
     chDef,
     9437184.0, 72, 32, false, true
   ),
-  prescale(0x2d),
   isCSM(0) {
 }
 

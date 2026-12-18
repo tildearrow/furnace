@@ -55,9 +55,7 @@ class DivPlatformYM2608: public DivPlatformOPN {
     size_t adpcmBMemLen;
     DivYM2608Interface iface;
   
-    int globalRSSVolume;
-
-    unsigned char prescale, nukedMult;
+    unsigned char nukedMult;
 
     DivMemoryComposition memCompo;
 
@@ -72,11 +70,7 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     DivDispatchOscBuffer* getOscBuffer(int chan);
-    unsigned char* getRegisterPool();
-    int getRegisterPoolSize();
-    void softReset();
     void reset();
-    void forceIns();
     void tick(bool sysTick=true);
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
