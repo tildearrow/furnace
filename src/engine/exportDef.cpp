@@ -142,4 +142,19 @@ void DivEngine::registerROMExports() {
     },
     false, DIV_REQPOL_ANY
   );
+
+  romExportDefs[DIV_ROM_LYNX]=new DivROMExportDef(
+    "Atari Lynx (Mikey)", "Furnace contributors",
+    "exports Atari Lynx songs as ca65 assembly: song table,\n"
+    "order lists, patterns and per-row register sequences,\n"
+    "with a small 65SC02 player that can be linked into cc65\n"
+    "projects. channels can be left out of the export, to\n"
+    "keep them free for sound effects.\n"
+    "PCM samples are not supported.",
+    "assembly files", ".s",
+    {
+      DIV_SYSTEM_LYNX
+    },
+    false, DIV_REQPOL_ANY
+  );
 }

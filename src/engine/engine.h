@@ -1257,6 +1257,7 @@ class DivEngine {
   friend class DivExportZSM;
   friend class DivExportiPod;
   friend class DivExportGRUB;
+  friend class DivExportLynx;
 
   public:
     // the loaded song. this is public for convenience.
