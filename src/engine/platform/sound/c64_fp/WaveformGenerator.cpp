@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2021 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2025 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004 Dag Lem <resid@nimrod.no>
  *
@@ -24,19 +24,6 @@
 
 #include "WaveformGenerator.h"
 
-/*
- * This fixes tests
- *  SID/wb_testsuite/noise_writeback_check_8_to_C_old
- *  SID/wb_testsuite/noise_writeback_check_9_to_C_old
- *  SID/wb_testsuite/noise_writeback_check_A_to_C_old
- *  SID/wb_testsuite/noise_writeback_check_C_to_C_old
- *
- * but breaks SID/wf12nsr/wf12nsr
- *
- * needs more digging...
- */
-//#define NO_WB_NOI_PUL
-
 namespace reSIDfp
 {
 
@@ -53,13 +40,13 @@ namespace reSIDfp
  * and [VICE Bug #1128](http://sourceforge.net/p/vice-emu/bugs/1128/)
  */
 // ~95ms
-const unsigned int FLOATING_OUTPUT_TTL_6581R3  =   54000;
-const unsigned int FLOATING_OUTPUT_FADE_6581R3 =    1400;
+constexpr unsigned int FLOATING_OUTPUT_TTL_6581R3  =   54000;
+constexpr unsigned int FLOATING_OUTPUT_FADE_6581R3 =    1400;
 // ~1s
-//const unsigned int FLOATING_OUTPUT_TTL_6581R4  = 1000000;
+constexpr unsigned int FLOATING_OUTPUT_TTL_6581R4  = 1000000;
 // ~1s
-const unsigned int FLOATING_OUTPUT_TTL_8580R5  =  800000;
-const unsigned int FLOATING_OUTPUT_FADE_8580R5 =   50000;
+constexpr unsigned int FLOATING_OUTPUT_TTL_8580R5  =  800000;
+constexpr unsigned int FLOATING_OUTPUT_FADE_8580R5 =   50000;
 
 /**
  * Number of cycles after which the shift register is reset
@@ -71,19 +58,31 @@ const unsigned int FLOATING_OUTPUT_FADE_8580R5 =   50000;
  * only the big difference between the old and new models.
  */
 // ~210ms
-const unsigned int SHIFT_REGISTER_RESET_6581R3 =   50000;
-const unsigned int SHIFT_REGISTER_FADE_6581R3  =   15000;
+constexpr unsigned int SHIFT_REGISTER_RESET_6581R3 =   50000;
+constexpr unsigned int SHIFT_REGISTER_FADE_6581R3  =   15000;
 // ~2.15s
-//const unsigned int SHIFT_REGISTER_RESET_6581R4 = 2150000;
+constexpr unsigned int SHIFT_REGISTER_RESET_6581R4 = 2150000;
 // ~2.8s
-const unsigned int SHIFT_REGISTER_RESET_8580R5 =  986000;
-const unsigned int SHIFT_REGISTER_FADE_8580R5  =  314300;
+constexpr unsigned int SHIFT_REGISTER_RESET_8580R5 =  986000;
+constexpr unsigned int SHIFT_REGISTER_FADE_8580R5  =  314300;
+
+constexpr unsigned int shift_mask =
+    ~(
+        (1u <<  2) |  // Bit 20
+        (1u <<  4) |  // Bit 18
+        (1u <<  8) |  // Bit 14
+        (1u << 11) |  // Bit 11
+        (1u << 13) |  // Bit  9
+        (1u << 17) |  // Bit  5
+        (1u << 20) |  // Bit  2
+        (1u << 22)    // Bit  0
+    );
 
 /*
  * This is what happens when the lfsr is clocked:
  *
  * cycle 0: bit 19 of the accumulator goes from low to high, the noise register acts normally,
- *          the output may overwrite a bit;
+ *          the output may pulldown a bit;
  *
  * cycle 1: first phase of the shift, the bits are interconnected and the output of each bit
  *          is latched into the following. The output may overwrite the latched value.
@@ -93,59 +92,220 @@ const unsigned int SHIFT_REGISTER_FADE_8580R5  =  314300;
  *
  * When the test or reset lines are active the first phase is executed at every cyle
  * until the signal is released triggering the second phase.
+ *
+ *      |       |    bit n     |   bit n+1
+ *      | bit19 | latch output | latch output
+ * -----+-------+--------------+--------------
+ * phi1 |   0   |   A <-> A    |   B <-> B
+ * phi2 |   0   |   A <-> A    |   B <-> B
+ * -----+-------+--------------+--------------
+ * phi1 |   1   |   A <-> A    |   B <-> B      <- bit19 raises
+ * phi2 |   1   |   A <-> A    |   B <-> B
+ * -----+-------+--------------+--------------
+ * phi1 |   1   |   X     A  --|-> A     B      <- shift phase 1
+ * phi2 |   1   |   X     A  --|-> A     B
+ * -----+-------+--------------+--------------
+ * phi1 |   1   |   X --> X    |   A --> A      <- shift phase 2
+ * phi2 |   1   |   X <-> X    |   A <-> A
+ *
+ *
+ * Normal cycles
+ * -------------
+ * Normally, when noise is selected along with another waveform,
+ * c1 and c2 are closed and the output bits pull down the corresponding
+ * shift register bits.
+ * 
+ *        noi_out_x             noi_out_x+1
+ *          ^                     ^
+ *          |                     |
+ *          +-------------+       +-------------+
+ *          |             |       |             |
+ *          +---o<|---+   |       +---o<|---+   |
+ *          |         |   |       |         |   |
+ *       c2 |      c1 |   |    c2 |      c1 |   |
+ *          |         |   |       |         |   |
+ *  >---/---+---|>o---+   +---/---+---|>o---+   +---/--->
+ *      LC                    LC                    LC
+ *
+ *
+ * Shift phase 1
+ * -------------
+ * During shift phase 1 c1 and c2 are open, the SR bits are floating
+ * and will be driven by the output of combined waveforms,
+ * or slowly turn high.
+ *
+ *        noi_out_x             noi_out_x+1
+ *          ^                     ^
+ *          |                     |
+ *          +-------------+       +-------------+
+ *          |             |       |             |
+ *          +---o<|---+   |       +---o<|---+   |
+ *          |         |   |       |         |   |
+ *       c2 /      c1 /   |    c2 /      c1 /   |
+ *          |         |   |       |         |   |
+ *  >-------+---|>o---+   +-------+---|>o---+   +------->
+ *      LC                    LC                    LC
+ *
+ *
+ * Shift phase 2 (phi1)
+ * --------------------
+ * During the first half cycle of shift phase 2 c1 is closed
+ * so the value from of noi_out_x-1 enters the bit.
+ *
+ *        noi_out_x             noi_out_x+1
+ *          ^                     ^
+ *          |                     |
+ *          +-------------+       +-------------+
+ *          |             |       |             |
+ *          +---o<|---+   |       +---o<|---+   |
+ *          |         |   |       |         |   |
+ *       c2 /      c1 |   |    c2 /      c1 |   |
+ *          |         |   |       |         |   |
+ *  >---/---+---|>o---+   +---/---+---|>o---+   +---/--->
+ *      LC                    LC                    LC
+ *
+ *
+ * Shift phase 2 (phi2)
+ * --------------------
+ * On the second half of shift phase 2 c2 closes and
+ * we're back to normal cycles.
  */
-void WaveformGenerator::clock_shift_register(unsigned int bit0)
-{
-    shift_register = (shift_register >> 1) | bit0;
 
-    // New noise waveform output.
-    set_noise_output();
+inline bool do_writeback(uint8_t waveform_old, uint8_t waveform_new, bool is6581)
+{
+    // no writeback without combined waveforms
+
+    if (waveform_old <= 8)
+        // fixes SID/noisewriteback/noise_writeback_test2-{old,new}
+        return false;
+
+    if (waveform_new < 8)
+        return false;
+
+    if ((waveform_new == 8)
+        // breaks noise_writeback_check_F_to_8_old
+        // but fixes simple and scan
+        && (waveform_old != 0xf))
+    {
+        // fixes
+        // noise_writeback_check_9_to_8_old
+        // noise_writeback_check_A_to_8_old
+        // noise_writeback_check_B_to_8_old
+        // noise_writeback_check_D_to_8_old
+        // noise_writeback_check_E_to_8_old
+        // noise_writeback_check_F_to_8_old
+        // noise_writeback_check_9_to_8_new
+        // noise_writeback_check_A_to_8_new
+        // noise_writeback_check_D_to_8_new
+        // noise_writeback_check_E_to_8_new
+        // noise_writeback_test1-{old,new}
+        return false;
+    }
+
+    // What's happening here?
+    if (is6581 &&
+            ((((waveform_old & 0x3) == 0x1) && ((waveform_new & 0x3) == 0x2))
+            || (((waveform_old & 0x3) == 0x2) && ((waveform_new & 0x3) == 0x1))))
+    {
+        // fixes
+        // noise_writeback_check_9_to_A_old
+        // noise_writeback_check_9_to_E_old
+        // noise_writeback_check_A_to_9_old
+        // noise_writeback_check_A_to_D_old
+        // noise_writeback_check_D_to_A_old
+        // noise_writeback_check_E_to_9_old
+        return false;
+    }
+    if (waveform_old == 0xc)
+    {
+        // fixes
+        // noise_writeback_check_C_to_A_new
+        return false;
+    }
+    if (waveform_new == 0xc)
+    {
+        // fixes
+        // noise_writeback_check_9_to_C_old
+        // noise_writeback_check_A_to_C_old
+        return false;
+    }
+
+    // ok do the writeback
+    return true;
 }
 
-unsigned int WaveformGenerator::get_noise_writeback()
+inline unsigned int get_noise_writeback(unsigned int waveform_output)
 {
   return
-    ~(
-        (1 <<  2) |  // Bit 20
-        (1 <<  4) |  // Bit 18
-        (1 <<  8) |  // Bit 14
-        (1 << 11) |  // Bit 11
-        (1 << 13) |  // Bit  9
-        (1 << 17) |  // Bit  5
-        (1 << 20) |  // Bit  2
-        (1 << 22)    // Bit  0
-    ) |
-    ((waveform_output & (1 << 11)) >>  9) |  // Bit 11 -> bit 20
-    ((waveform_output & (1 << 10)) >>  6) |  // Bit 10 -> bit 18
-    ((waveform_output & (1 <<  9)) >>  1) |  // Bit  9 -> bit 14
-    ((waveform_output & (1 <<  8)) <<  3) |  // Bit  8 -> bit 11
-    ((waveform_output & (1 <<  7)) <<  6) |  // Bit  7 -> bit  9
-    ((waveform_output & (1 <<  6)) << 11) |  // Bit  6 -> bit  5
-    ((waveform_output & (1 <<  5)) << 15) |  // Bit  5 -> bit  2
-    ((waveform_output & (1 <<  4)) << 18);   // Bit  4 -> bit  0
+    ((waveform_output & (1u << 11)) >>  9) |  // Bit 11 -> bit 20
+    ((waveform_output & (1u << 10)) >>  6) |  // Bit 10 -> bit 18
+    ((waveform_output & (1u <<  9)) >>  1) |  // Bit  9 -> bit 14
+    ((waveform_output & (1u <<  8)) <<  3) |  // Bit  8 -> bit 11
+    ((waveform_output & (1u <<  7)) <<  6) |  // Bit  7 -> bit  9
+    ((waveform_output & (1u <<  6)) << 11) |  // Bit  6 -> bit  5
+    ((waveform_output & (1u <<  5)) << 15) |  // Bit  5 -> bit  2
+    ((waveform_output & (1u <<  4)) << 18);   // Bit  4 -> bit  0
+}
+
+/*
+ * Perform the actual shifting, moving the latched value into following bits.
+ * The XORing for bit0 is done in this cycle using the test bit latched during
+ * the previous phi2 cycle.
+ */
+void WaveformGenerator::shift_phase2(uint8_t waveform_old, uint8_t waveform_new)
+{
+    if (do_writeback(waveform_old, waveform_new, is6581))
+    {
+        // if noise is combined with another waveform the output drives the SR bits
+        shift_latch = (shift_register & shift_mask) | get_noise_writeback(waveform_output);
+    }
+
+    // bit0 = (bit22 | test | reset) ^ bit17 = 1 ^ bit17 = ~bit17
+    const unsigned int bit22 = ((test_or_reset ? 1 : 0) | shift_latch) << 22;
+    const unsigned int bit0 = (bit22 ^ (shift_latch << 17)) & (1 << 22);
+
+    shift_register = (shift_latch >> 1) | bit0;
+#ifdef TRACE
+    std::cout << std::hex << shift_latch << " -> " << shift_register << std::endl;
+#endif
+    set_noise_output();
 }
 
 void WaveformGenerator::write_shift_register()
 {
-    if (unlikely(waveform > 0x8) && likely(!test) && likely(shift_pipeline != 1))
+    if (unlikely(waveform > 0x8))
     {
-        // Write changes to the shift register output caused by combined waveforms
-        // back into the shift register. This happens only when the register is clocked
-        // (see $D1+$81_wave_test [1]) or when the test bit is falling.
-        // A bit once set to zero cannot be changed, hence the and'ing.
-        //
-        // [1] ftp://ftp.untergrund.net/users/nata/sid_test/$D1+$81_wave_test.7z
-        //
-        // FIXME: Write test program to check the effect of 1 bits and whether
-        // neighboring bits are affected.
-
-#ifdef NO_WB_NOI_PUL
+#if 0
+        // FIXME this breaks SID/wf12nsr/wf12nsr
         if (waveform == 0xc)
+            // fixes
+            // noise_writeback_check_8_to_C_old
+            // noise_writeback_check_9_to_C_old
+            // noise_writeback_check_A_to_C_old
+            // noise_writeback_check_C_to_C_old
             return;
 #endif
-        shift_register &= get_noise_writeback();
 
-        noise_output &= waveform_output;
+        // Write changes to the shift register output caused by combined waveforms
+        // back into the shift register.
+        if (likely(shift_pipeline != 1) && !test)
+        {
+#ifdef TRACE
+            std::cout << "write shift_register" << std::endl;
+#endif
+            // the output pulls down the SR bits
+            shift_register = shift_register & (shift_mask | get_noise_writeback(waveform_output));
+            noise_output &= waveform_output;
+        }
+        else
+        {
+#ifdef TRACE
+            std::cout << "write shift_latch" << std::endl;
+#endif
+            // shift phase 1: the output drives the SR bits
+            noise_output = waveform_output;
+        }
+
         set_no_noise_or_noise_output();
     }
 }
@@ -153,96 +313,47 @@ void WaveformGenerator::write_shift_register()
 void WaveformGenerator::set_noise_output()
 {
     noise_output =
-        ((shift_register & (1 <<  2)) <<  9) |  // Bit 20 -> bit 11
-        ((shift_register & (1 <<  4)) <<  6) |  // Bit 18 -> bit 10
-        ((shift_register & (1 <<  8)) <<  1) |  // Bit 14 -> bit  9
-        ((shift_register & (1 << 11)) >>  3) |  // Bit 11 -> bit  8
-        ((shift_register & (1 << 13)) >>  6) |  // Bit  9 -> bit  7
-        ((shift_register & (1 << 17)) >> 11) |  // Bit  5 -> bit  6
-        ((shift_register & (1 << 20)) >> 15) |  // Bit  2 -> bit  5
-        ((shift_register & (1 << 22)) >> 18);   // Bit  0 -> bit  4
+        ((shift_register & (1u <<  2)) <<  9) |  // Bit 20 -> bit 11
+        ((shift_register & (1u <<  4)) <<  6) |  // Bit 18 -> bit 10
+        ((shift_register & (1u <<  8)) <<  1) |  // Bit 14 -> bit  9
+        ((shift_register & (1u << 11)) >>  3) |  // Bit 11 -> bit  8
+        ((shift_register & (1u << 13)) >>  6) |  // Bit  9 -> bit  7
+        ((shift_register & (1u << 17)) >> 11) |  // Bit  5 -> bit  6
+        ((shift_register & (1u << 20)) >> 15) |  // Bit  2 -> bit  5
+        ((shift_register & (1u << 22)) >> 18);   // Bit  0 -> bit  4
 
     set_no_noise_or_noise_output();
 }
 
-void WaveformGenerator::setWaveformModels(matrix_t* models)
+void WaveformGenerator::setWaveformModels(rc_matrix_t models)
 {
     model_wave = models;
 }
 
-void WaveformGenerator::synchronize(WaveformGenerator* syncDest, const WaveformGenerator* syncSource) const
+void WaveformGenerator::setPulldownModels(rc_matrix_t models)
+{
+    model_pulldown = models;
+}
+
+void WaveformGenerator::synchronize() const
 {
     // A special case occurs when a sync source is synced itself on the same
     // cycle as when its MSB is set high. In this case the destination will
     // not be synced. This has been verified by sampling OSC3.
-    if (unlikely(msb_rising) && syncDest->sync && !(sync && syncSource->msb_rising))
+    if (unlikely(msb_rising) && nextVoice->sync && !(sync && prevVoice->msb_rising))
     {
-        syncDest->accumulator = 0;
+        nextVoice->accumulator = 0;
     }
-}
-
-bool do_pre_writeback(unsigned int waveform_prev, unsigned int waveform, bool is6581)
-{
-    // no writeback without combined waveforms
-    if (likely(waveform_prev <= 0x8))
-        return false;
-    // no writeback when changing to noise
-    if (waveform == 8)
-        return false;
-    // What's happening here?
-    if (is6581 &&
-            ((((waveform_prev & 0x3) == 0x1) && ((waveform & 0x3) == 0x2))
-            || (((waveform_prev & 0x3) == 0x2) && ((waveform & 0x3) == 0x1))))
-        return false;
-    if (waveform_prev == 0xc)
-    {
-        if (is6581)
-            return false;
-        else if ((waveform != 0x9) && (waveform != 0xe))
-            return false;
-    }
-#ifdef NO_WB_NOI_PUL
-    if (waveform == 0xc)
-        return false;
-#endif
-    // ok do the writeback
-    return true;
-}
-
-/*
- * When noise and pulse are combined all the bits are
- * connected and the four lower ones are grounded.
- * This causes the adjacent bits to be pulled down,
- * with different strength depending on model.
- *
- * This is just a rough attempt at modelling the effect.
- */
- 
-static unsigned int noise_pulse6581(unsigned int noise)
-{
-    return (noise < 0xf00) ? 0x000 : noise & (noise << 1) & (noise << 2);
-}
-
-static unsigned int noise_pulse8580(unsigned int noise)
-{
-    return (noise < 0xfc0) ? noise & (noise << 1) : 0xfc0;
 }
 
 void WaveformGenerator::set_no_noise_or_noise_output()
 {
     no_noise_or_noise_output = no_noise | noise_output;
-
-    // pulse+noise
-    if (unlikely((waveform & 0xc) == 0xc))
-        no_noise_or_noise_output = is6581
-            ? noise_pulse6581(no_noise_or_noise_output)
-            : noise_pulse8580(no_noise_or_noise_output);
-
 }
 
-void WaveformGenerator::writeCONTROL_REG(unsigned char control)
+void WaveformGenerator::writeCONTROL_REG(uint8_t control)
 {
-    const unsigned int waveform_prev = waveform;
+    const uint8_t waveform_prev = waveform;
     const bool test_prev = test;
 
     waveform = (control >> 4) & 0x0f;
@@ -254,8 +365,9 @@ void WaveformGenerator::writeCONTROL_REG(unsigned char control)
 
     if (waveform != waveform_prev)
     {
-        // Set up waveform table.
-        wave = (*model_wave)[waveform & 0x7];
+        // Set up waveform tables
+        setWave();
+        setPulldown();
 
         // no_noise and no_pulse are used in set_waveform_output() as bitmasks to
         // only let the noise or pulse influence the output when the noise or pulse
@@ -270,6 +382,12 @@ void WaveformGenerator::writeCONTROL_REG(unsigned char control)
             // Reset fading time for floating DAC input.
             floating_output_ttl = is6581 ? FLOATING_OUTPUT_TTL_6581R3 : FLOATING_OUTPUT_TTL_8580R5;
         }
+
+        // topbit pulldown happens only on 6581 when saw is selected
+        // but not if saw is combined with pulse and strongPS is selected
+        msb_pulldown = is6581
+            && (waveform & 2)
+            && !(strongPS && (waveform == 6));
     }
 
     if (test != test_prev)
@@ -282,6 +400,12 @@ void WaveformGenerator::writeCONTROL_REG(unsigned char control)
             // Flush shift pipeline.
             shift_pipeline = 0;
 
+            // Latch the shift register value.
+            shift_latch = shift_register;
+#ifdef TRACE
+            std::cout << "shift phase 1 (test)" << std::endl;
+#endif
+
             // Set reset time for shift register.
             shift_register_reset = is6581 ? SHIFT_REGISTER_RESET_6581R3 : SHIFT_REGISTER_RESET_8580R5;
         }
@@ -289,17 +413,7 @@ void WaveformGenerator::writeCONTROL_REG(unsigned char control)
         {
             // When the test bit is falling, the second phase of the shift is
             // completed by enabling SRAM write.
-
-            // During first phase of the shift the bits are interconnected
-            // and the output of each bit is latched into the following.
-            // The output may overwrite the latched value.
-            if (do_pre_writeback(waveform_prev, waveform, is6581))
-            {
-                shift_register &= get_noise_writeback();
-            }
-
-            // bit0 = (bit22 | test) ^ bit17 = 1 ^ bit17 = ~bit17
-            clock_shift_register((~shift_register << 17) & (1 << 22));
+            shift_phase2(waveform_prev, waveform);
         }
     }
 }
@@ -334,7 +448,11 @@ void WaveformGenerator::reset()
     test = false;
     sync = false;
 
+    strongPS = false;
+    msb_pulldown = false;
+
     wave = model_wave ? (*model_wave)[0] : nullptr;
+    pulldown = nullptr;
 
     ring_msb_mask = 0;
     no_noise = 0xfff;
@@ -346,7 +464,9 @@ void WaveformGenerator::reset()
     // when reset is released the shift register is clocked once
     // so the lower bit is zeroed out
     // bit0 = (bit22 | test) ^ bit17 = 1 ^ 1 = 0
-    clock_shift_register(0);
+    test_or_reset = true;
+    shift_latch = shift_register;
+    shift_phase2(0, 0);
 
     shift_pipeline = 0;
 

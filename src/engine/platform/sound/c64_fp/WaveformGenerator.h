@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2022 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2025 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004,2010 Dag Lem <resid@nimrod.no>
  *
@@ -26,7 +26,12 @@
 #include "siddefs-fp.h"
 #include "array.h"
 
-#include "sidcxx11.h"
+// print SR debugging info
+//#define TRACE 1
+
+#ifdef TRACE
+#  include <iostream>
+#endif
 
 namespace reSIDfp
 {
@@ -85,77 +90,131 @@ namespace reSIDfp
  */
 class WaveformGenerator
 {
-private:
-    matrix_t* model_wave;
+    friend class State;
 
-    short* wave;
+private:
+    rc_matrix_t model_wave;
+    rc_matrix_t model_pulldown;
+
+    int16_t* wave = nullptr;
+    int16_t* pulldown = nullptr;
 
     // PWout = (PWn/40.95)%
-    unsigned int pw;
+    uint32_t pw = 0;
 
-    unsigned int shift_register;
+    uint32_t shift_register = 0;
+
+    /// Shift register is latched when transitioning to shift phase 1.
+    uint32_t shift_latch = 0;
 
     /// Emulation of pipeline causing bit 19 to clock the shift register.
-    int shift_pipeline;
+    int shift_pipeline = 0;
 
-    unsigned int ring_msb_mask;
-    unsigned int no_noise;
-    unsigned int noise_output;
-    unsigned int no_noise_or_noise_output;
-    unsigned int no_pulse;
-    unsigned int pulse_output;
+    uint32_t ring_msb_mask = 0;
+    uint32_t no_noise = 0;
+    uint32_t noise_output = 0;
+    uint32_t no_noise_or_noise_output = 0;
+    uint32_t no_pulse = 0;
+    uint32_t pulse_output = 0;
 
-    /// The control register right-shifted 4 bits; used for output function table lookup.
-    unsigned int waveform;
-
-    unsigned int waveform_output;
+    uint32_t waveform_output = 0;
 
     /// Current accumulator value.
-    unsigned int accumulator;
+    uint32_t accumulator = 0x555555; // Accumulator's even bits are high on powerup
 
     // Fout = (Fn*Fclk/16777216)Hz
-    unsigned int freq;
+    uint32_t freq = 0;
 
     /// 8580 tri/saw pipeline
-    unsigned int tri_saw_pipeline;
+    uint32_t tri_saw_pipeline = 0x555;
 
     /// The OSC3 value
-    unsigned int osc3;
+    uint32_t osc3 = 0;
 
     /// Remaining time to fully reset shift register.
-    unsigned int shift_register_reset;
+    unsigned int shift_register_reset = 0;
 
-    // The wave signal TTL when no waveform is selected
-    unsigned int floating_output_ttl;
+    // The wave signal TTL when no waveform is selected.
+    unsigned int floating_output_ttl = 0;
+
+    /// The control register right-shifted 4 bits; used for output function table lookup.
+    uint8_t waveform = 0;
 
     /// The control register bits. Gate is handled by EnvelopeGenerator.
     //@{
-    bool test;
-    bool sync;
+    bool test = false;
+    bool sync = false;
     //@}
 
+    /// Test bit is latched at phi2 for the noise XOR.
+    bool test_or_reset;
+
     /// Tell whether the accumulator MSB was set high on this cycle.
-    bool msb_rising;
+    bool msb_rising = false;
 
     bool is6581; //-V730_NOINIT this is initialized in the SID constructor
 
-private:
-    void clock_shift_register(unsigned int bit0);
+    bool strongPS = false;
+    bool msb_pulldown = false;
 
-    unsigned int get_noise_writeback();
+    /// The other two waveform generators, for syncing and ring-mod.
+    //@{
+    const WaveformGenerator* prevVoice;
+    WaveformGenerator* nextVoice;
+    //@}
+
+private:
+    void shift_phase2(uint8_t waveform_old, uint8_t waveform_new);
 
     void write_shift_register();
 
     void set_noise_output();
-    
+
     void set_no_noise_or_noise_output();
 
     void waveBitfade();
 
     void shiftregBitfade();
 
+    inline void setWave() { wave = (*model_wave)[waveform & 0x3]; }
+
+    inline void setPulldown()
+    {
+        // We assume tha combinations including noise
+        // behave the same as without
+        switch (waveform & 0x7)
+        {
+        case 3:
+            pulldown = (*model_pulldown)[0];
+            break;
+        case 4:
+            pulldown = (waveform & 0x8) ? (*model_pulldown)[4] : nullptr;
+            break;
+        case 5:
+            pulldown = (*model_pulldown)[1];
+            break;
+        case 6:
+            pulldown = (*model_pulldown)[2];
+            break;
+        case 7:
+            pulldown = (*model_pulldown)[3];
+            break;
+        default:
+            pulldown = nullptr;
+        }
+    }
+
 public:
-    void setWaveformModels(matrix_t* models);
+    void setWaveformModels(rc_matrix_t models);
+    void setPulldownModels(rc_matrix_t models);
+
+    inline void setStrongPS(bool sps) { strongPS = sps; }
+
+    void setOtherWaveforms(const WaveformGenerator* prev, WaveformGenerator* next)
+    {
+        prevVoice = prev;
+        nextVoice = next;
+    }
 
     /**
      * Set the chip model.
@@ -163,7 +222,7 @@ public:
      *
      * @param is6581 true if MOS6581, false if CSG8580
      */
-    void setModel(bool is6581) { this->is6581 = is6581; }
+    void setModel(bool new_is6581) { is6581 = new_is6581; }
 
     /**
      * SID clocking.
@@ -174,73 +233,43 @@ public:
      * Synchronize oscillators.
      * This must be done after all the oscillators have been clock()'ed,
      * so that they are in the same state.
-     *
-     * @param syncDest The oscillator that will be synced
-     * @param syncSource The sync source oscillator
      */
-    void synchronize(WaveformGenerator* syncDest, const WaveformGenerator* syncSource) const;
-
-    /**
-     * Constructor.
-     */
-    WaveformGenerator() :
-        model_wave(nullptr),
-        wave(nullptr),
-        pw(0),
-        shift_register(0),
-        shift_pipeline(0),
-        ring_msb_mask(0),
-        no_noise(0),
-        noise_output(0),
-        no_noise_or_noise_output(0),
-        no_pulse(0),
-        pulse_output(0),
-        waveform(0),
-        waveform_output(0),
-        accumulator(0x555555),          // Accumulator's even bits are high on powerup
-        freq(0),
-        tri_saw_pipeline(0x555),
-        osc3(0),
-        shift_register_reset(0),
-        floating_output_ttl(0),
-        test(false),
-        sync(false),
-        msb_rising(false) {}
+    void synchronize() const;
 
     /**
      * Write FREQ LO register.
      *
      * @param freq_lo low 8 bits of frequency
      */
-    void writeFREQ_LO(unsigned char freq_lo) { freq = (freq & 0xff00) | (freq_lo & 0xff); }
+    void writeFREQ_LO(uint8_t freq_lo) { freq = (freq & 0xff00) | (freq_lo & 0xff); }
 
     /**
      * Write FREQ HI register.
      *
      * @param freq_hi high 8 bits of frequency
      */
-    void writeFREQ_HI(unsigned char freq_hi) { freq = (freq_hi << 8 & 0xff00) | (freq & 0xff); }
+    void writeFREQ_HI(uint8_t freq_hi) { freq = (freq_hi << 8 & 0xff00) | (freq & 0xff); }
 
     /**
      * Write PW LO register.
      *
      * @param pw_lo low 8 bits of pulse width
      */
-    void writePW_LO(unsigned char pw_lo) { pw = (pw & 0xf00) | (pw_lo & 0x0ff); }
+    void writePW_LO(uint8_t pw_lo) { pw = (pw & 0xf00) | (pw_lo & 0x0ff); }
 
     /**
      * Write PW HI register.
      *
      * @param pw_hi high 8 bits of pulse width
      */
-    void writePW_HI(unsigned char pw_hi) { pw = (pw_hi << 8 & 0xf00) | (pw & 0x0ff); }
+    void writePW_HI(uint8_t pw_hi) { pw = (pw_hi << 8 & 0xf00) | (pw & 0x0ff); }
 
     /**
      * Write CONTROL REGISTER register.
      *
      * @param control control register value
      */
-    void writeCONTROL_REG(unsigned char control);
+    void writeCONTROL_REG(uint8_t control);
 
     /**
      * SID reset.
@@ -250,25 +279,24 @@ public:
     /**
      * 12-bit waveform output.
      *
-     * @param ringModulator The oscillator ring-modulating current one.
      * @return the waveform generator digital output
      */
-    unsigned int output(const WaveformGenerator* ringModulator);
+    uint32_t output();
 
     /**
      * Read OSC3 value.
      */
-    unsigned char readOSC() const { return static_cast<unsigned char>(osc3 >> 4); }
+    uint8_t readOSC() const { return static_cast<uint8_t>(osc3 >> 4); }
 
     /**
      * Read accumulator value.
      */
-    unsigned int readAccumulator() const { return accumulator; }
+    uint32_t readAccumulator() const { return accumulator; }
 
     /**
      * Read freq value.
      */
-    unsigned int readFreq() const { return freq; }
+    uint32_t readFreq() const { return freq; }
 
     /**
      * Read test value.
@@ -276,30 +304,37 @@ public:
     bool readTest() const { return test; }
 
     /**
-     * Read sync value.
+     * Read sync value from following voice.
      */
-    bool readSync() const { return sync; }
+    bool readFollowingVoiceSync() const { return nextVoice->sync; }
 };
 
 } // namespace reSIDfp
 
-#if RESID_INLINING || defined(WAVEFORMGENERATOR_CPP)
+#if RESIDFP_INLINING || defined(WAVEFORMGENERATOR_CPP)
 
 namespace reSIDfp
 {
 
-RESID_INLINE
+RESIDFP_INLINE
 void WaveformGenerator::clock()
 {
     if (unlikely(test))
     {
         if (unlikely(shift_register_reset != 0) && unlikely(--shift_register_reset == 0))
         {
+#ifdef TRACE
+            std::cout << "shiftregBitfade" << std::endl;
+#endif
             shiftregBitfade();
+            shift_latch = shift_register;
 
             // New noise waveform output.
             set_noise_output();
         }
+
+        // Latch the test bit value for shift phase 2.
+        test_or_reset = true;
 
         // The test bit sets pulse high.
         pulse_output = 0xfff;
@@ -307,11 +342,11 @@ void WaveformGenerator::clock()
     else
     {
         // Calculate new accumulator value;
-        const unsigned int accumulator_old = accumulator;
+        const uint32_t accumulator_old = accumulator;
         accumulator = (accumulator + freq) & 0xffffff;
 
-        // Check which bit have changed
-        const unsigned int accumulator_bits_set = ~accumulator_old & accumulator;
+        // Check which bit have changed from low to high
+        const uint32_t accumulator_bits_set = ~accumulator_old & accumulator;
 
         // Check whether the MSB is set high. This is used for synchronization.
         msb_rising = (accumulator_bits_set & 0x800000) != 0;
@@ -323,31 +358,51 @@ void WaveformGenerator::clock()
             // Pipeline: Detect rising bit, shift phase 1, shift phase 2.
             shift_pipeline = 2;
         }
-        else if (unlikely(shift_pipeline != 0) && --shift_pipeline == 0)
+        else if (unlikely(shift_pipeline != 0))
         {
-            // bit0 = (bit22 | test) ^ bit17
-            clock_shift_register(((shift_register << 22) ^ (shift_register << 17)) & (1 << 22));
+            switch (--shift_pipeline)
+            {
+            case 0:
+#ifdef TRACE
+                std::cout << "shift phase 2" << std::endl;
+#endif
+                shift_phase2(waveform, waveform);
+                break;
+            case 1:
+#ifdef TRACE
+                std::cout << "shift phase 1" << std::endl;
+#endif
+                // Start shift phase 1.
+                test_or_reset = false;
+                shift_latch = shift_register;
+                break;
+            }
         }
     }
 }
 
-RESID_INLINE
-unsigned int WaveformGenerator::output(const WaveformGenerator* ringModulator)
+RESIDFP_INLINE
+uint32_t WaveformGenerator::output()
 {
     // Set output value.
     if (likely(waveform != 0))
     {
-        const unsigned int ix = (accumulator ^ (~ringModulator->accumulator & ring_msb_mask)) >> 12;
+        const uint32_t ix = (accumulator ^ (~prevVoice->accumulator & ring_msb_mask)) >> 12;
 
         // The bit masks no_pulse and no_noise are used to achieve branch-free
         // calculation of the output value.
         waveform_output = wave[ix] & (no_pulse | pulse_output) & no_noise_or_noise_output;
+        if (pulldown != nullptr)
+            waveform_output = pulldown[waveform_output];
 
         // Triangle/Sawtooth output is delayed half cycle on 8580.
-        // This will appear as a one cycle delay on OSC3 as it is latched first phase of the clock.
-        if ((waveform & 3) && !is6581)
+        // This will appear as a one cycle delay on OSC3 as it is latched
+        // in the first phase of the clock.
+        if (!is6581 && (waveform & 3))
         {
             osc3 = tri_saw_pipeline & (no_pulse | pulse_output) & no_noise_or_noise_output;
+            if (pulldown != nullptr)
+                osc3 = pulldown[osc3];
             tri_saw_pipeline = wave[ix];
         }
         else
@@ -357,9 +412,12 @@ unsigned int WaveformGenerator::output(const WaveformGenerator* ringModulator)
 
         // In the 6581 the top bit of the accumulator may be driven low by combined waveforms
         // when the sawtooth is selected
-        // FIXME doesn't seem to always happen
-        if ((waveform & 2) && unlikely(waveform & 0xd) && is6581)
-            accumulator &= (waveform_output << 12) | 0x7fffff;
+        // On some chips it doesn't happen with P+S
+        if (msb_pulldown && ((waveform_output & 0x800) == 0))
+        {
+            msb_rising = false;
+            accumulator &= 0x7fffff;
+        }
 
         write_shift_register();
     }
