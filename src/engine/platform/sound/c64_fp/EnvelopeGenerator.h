@@ -97,7 +97,7 @@ private:
     bool resetLfsr = false;
 
     /// The current digital value of envelope output.
-    uint8_t envelope_counter = 0xaa;
+    uint8_t envelope_counter = 0;
 
     /// Attack register
     uint8_t attack = 0;

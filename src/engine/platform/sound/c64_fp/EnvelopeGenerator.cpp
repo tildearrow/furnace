@@ -61,7 +61,7 @@ const uint16_t EnvelopeGenerator::adsrtable[16] =
 
 void EnvelopeGenerator::reset()
 {
-    // counter is not changed on reset
+  
     envelope_pipeline = 0;
 
     state_pipeline = 0;
@@ -73,7 +73,7 @@ void EnvelopeGenerator::reset()
 
     gate = false;
 
-    resetLfsr = true;
+    resetLfsr = false;
 
     exponential_counter = 0;
     exponential_counter_period = 1;
@@ -148,7 +148,11 @@ void EnvelopeGenerator::writeSUSTAIN_RELEASE(uint8_t sustain_release)
 
     if (state == State::RELEASE)
     {
-        rate = adsrtable[release];
+        rate = 0;
+
+        envelope_counter = 0;
+        env3 = 0;
+        lfsr = 0x7fff;
     }
 }
 
