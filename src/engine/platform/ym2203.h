@@ -55,7 +55,6 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     void reset();
-    void tick(bool sysTick=true);
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
     const char** getRegisterSheet();

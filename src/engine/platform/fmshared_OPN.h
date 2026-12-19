@@ -278,6 +278,9 @@ class DivPlatformOPN: public DivPlatformFMBase {
     unsigned char useCombo;
     OPNChipType chipModel;
 
+    int interruptSim;
+    int interruptSimCycles;  
+
     DivConfig ayFlags;
 
     DivPitchTableManager dacSamplePitchTable;
@@ -305,7 +308,9 @@ class DivPlatformOPN: public DivPlatformFMBase {
       sharedExtBlock(false),
       fbAllOps(false),
       useCombo(0),
-      chipModel(model) {
+      chipModel(model),
+      interruptSim(0),
+      interruptSimCycles(0) {
       // ADPCM-related
       sampleOffA=new unsigned int[32768];
       sampleOffB=new unsigned int[32768];
@@ -383,7 +388,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
       delete[] sampleLoaded[1];
     }
   public:
-    virtual void tick(bool sysTick=true);
+    void tick(bool sysTick=true);
     int dispatch(DivCommand c);
     void setCombo(unsigned char combo);
     unsigned int getMaxFreq(int ch);

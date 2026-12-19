@@ -29,7 +29,6 @@ class DivPlatformYM2203Ext: public DivPlatformYM2203 {
   public:
     DivDispatchOscBuffer* getOscBuffer(int chan);
     int mapVelocity(int ch, float vel);
-    void tick(bool sysTick=true);
     unsigned int getMaxFreq(int ch);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();

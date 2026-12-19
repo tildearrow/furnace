@@ -41,8 +41,877 @@ double DivPlatformOPN::NOTE_ADPCMB2(int note) {
   return NOTE_ADPCMB(note);
 }
 
+static int opChanOffsL[4]={
+  0xa9, 0xaa, 0xa8, 0xa2
+};
+
+static int opChanOffsH[4]={
+  0xad, 0xae, 0xac, 0xa6
+};
+
+
 void DivPlatformOPN::tick(bool sysTick) {
-  logV("DON'T CALL ME");
+  int hardResetElapsed=0;
+  bool mustHardReset=false;
+
+  ///
+  /// - PSG -
+  ///
+  // TODO: this happens early on YM2203, and after ADPCM-B on all other chips. why?
+  if (chipModel!=OPN_YM2612) {
+    ay->tick(sysTick);
+    ay->flushWrites();
+    for (DivRegWrite& i: ay->getRegisterWrites()) {
+      if (i.addr>15) continue;
+      immWrite(i.addr&15,i.val);
+    }
+    ay->getRegisterWrites().clear();
+  }
+  
+
+  // YM2612 DAC interrupt simulation
+  if (sysTick) {
+    interruptSim=interruptSimCycles;
+  }
+
+  ///
+  /// - ExtCh (pre) -
+  ///
+  if (extMode && !noExtMacros) for (int i=0; i<4; i++) {
+    opChan[i].std.next();
+
+    if (opChan[i].std.phaseReset.had) {
+      if (opChan[i].std.phaseReset.val==1 && opChan[i].active) {
+        opChan[i].keyOn=true;
+      }
+    }
+  }
+
+  if (extMode) {
+    bool writeSomething=false;
+    unsigned char writeMask=2;
+    for (int i=0; i<4; i++) {
+      writeMask|=(unsigned char)(opChan[i].mask && opChan[i].active)<<(4+i);
+      if (opChan[i].keyOn || opChan[i].keyOff) {
+        writeSomething=true;
+        writeMask&=~(1<<(4+i));
+        opChan[i].keyOff=false;
+      }
+      if (opChan[i].hardReset && opChan[i].keyOn) {
+        mustHardReset=true;
+        unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[i];
+        immWrite(baseAddr+ADDR_SL_RR,0x0f);
+        hardResetElapsed++;
+      }
+    }
+    if (writeSomething) {
+      if (csmChanActual[0].active) { // CSM
+        writeMask^=0xf0;
+      }
+      immWrite(0x28,writeMask);
+    }
+  }
+
+  if (extMode && !noExtMacros) for (int i=0; i<4; i++) {
+    if (opChan[i].std.vol.had) {
+      opChan[i].outVol=VOL_SCALE_LOG_BROKEN(opChan[i].vol,MIN(127,opChan[i].std.vol.val),127);
+      unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[orderedOps[i]];
+      DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[orderedOps[i]];
+      if (isOpMuted[i]) {
+        rWrite(baseAddr+ADDR_TL,127);
+      } else {
+        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[i].outVol&0x7f,127));
+      }
+    }
+
+    if (NEW_ARP_STRAT) {
+      opChan[i].handleArp();
+    } else if (opChan[i].std.arp.had && !opChan[i].rawFreq) {
+      if (!opChan[i].inPorta) {
+        opChan[i].baseFreq=NOTE_FNUM_BLOCK(parent->calcArp(opChan[i].note,opChan[i].std.arp.val),11,sharedExtBlock?chan[extChanOffs].state.block:opChan[i].block);
+      }
+      opChan[i].freqChanged=true;
+    }
+
+    if (opChan[i].std.pitch.had) {
+      if (opChan[i].std.pitch.mode) {
+        opChan[i].pitch2+=opChan[i].std.pitch.val;
+        CLAMP_VAR(opChan[i].pitch2,-1048576,1048575);
+      } else {
+        opChan[i].pitch2=opChan[i].std.pitch.val;
+      }
+      opChan[i].freqChanged=true;
+    }
+
+    // channel macros
+    if (opChan[i].std.alg.had) {
+      chan[extChanOffs].state.alg=opChan[i].std.alg.val;
+      rWrite(chanOffs[extChanOffs]+ADDR_FB_ALG,(chan[extChanOffs].state.alg&7)|(chan[extChanOffs].state.fb<<3));
+      if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
+        unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[j];
+        DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[j];
+        if (isOpMuted[j] || !op.enable) {
+          rWrite(baseAddr+0x40,127);
+        } else {
+          rWrite(baseAddr+0x40,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[j].outVol&0x7f,127));
+        }
+      }
+    }
+    if (i==0 || fbAllOps) {
+      if (opChan[i].std.fb.had) {
+        chan[extChanOffs].state.fb=opChan[i].std.fb.val;
+        rWrite(chanOffs[extChanOffs]+ADDR_FB_ALG,(chan[extChanOffs].state.alg&7)|(chan[extChanOffs].state.fb<<3));
+      }
+    }
+
+    if (chipModel!=OPN_YM2203) {
+      if (opChan[i].std.fms.had) {
+        chan[extChanOffs].state.fms=opChan[i].std.fms.val;
+        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+      }
+      if (opChan[i].std.ams.had) {
+        chan[extChanOffs].state.ams=opChan[i].std.ams.val;
+        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+      }
+      if (opChan[i].std.ex3.had) {
+        lfoValue=(opChan[i].std.ex3.val>7)?0:(8|(opChan[i].std.ex3.val&7));
+        rWrite(0x22,lfoValue);
+      }
+
+      if (opChan[i].std.panL.had) {
+        opChan[i].pan=opChan[i].std.panL.val&3;
+        if (parent->song.compatFlags.sharedExtStat) {
+          for (int j=0; j<4; j++) {
+            if (i==j) continue;
+            opChan[j].pan=opChan[i].pan;
+          }
+        }
+        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+      }
+    }
+
+    // param macros
+    unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[orderedOps[i]];
+    DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[orderedOps[i]];
+    DivMacroInt::IntOp& m=opChan[i].std.op[orderedOps[i]];
+    if (m.am.had) {
+      op.am=m.am.val;
+      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+    }
+    if (m.ar.had) {
+      op.ar=m.ar.val;
+      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+    }
+    if (m.dr.had) {
+      op.dr=m.dr.val;
+      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+    }
+    if (m.mult.had) {
+      op.mult=m.mult.val;
+      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+    }
+    if (m.rr.had) {
+      op.rr=m.rr.val;
+      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+    }
+    if (m.sl.had) {
+      op.sl=m.sl.val;
+      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+    }
+    if (m.tl.had) {
+      op.tl=m.tl.val;
+      if (isOpMuted[i]) {
+        rWrite(baseAddr+ADDR_TL,127);
+      } else {
+        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[i].outVol&0x7f,127));
+      }
+    }
+    if (m.rs.had) {
+      op.rs=m.rs.val;
+      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+    }
+    if (m.dt.had) {
+      op.dt=m.dt.val;
+      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+    }
+    if (m.d2r.had) {
+      op.d2r=m.d2r.val;
+      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
+    }
+    if (m.ssg.had) {
+      op.ssgEnv=m.ssg.val;
+      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
+    }
+  }
+
+  ///
+  /// - FM -
+  ///
+  // we run 7 channels (one for DualPCM)
+  for (int i=0; i<7; i++) {
+    if (i==2 && extMode) continue;
+    chan[i].std.next();
+
+    if (chan[i].std.vol.had) {
+      int inVol=chan[i].std.vol.val;
+      if (chan[i].dacMode && inVol>0) {
+        inVol+=63;
+      }
+      chan[i].outVol=VOL_SCALE_LOG_BROKEN(chan[i].vol,MIN(127,inVol),127);
+      if (i<6) for (int j=0; j<4; j++) {
+        unsigned short baseAddr=chanOffs[i]|opOffs[j];
+        DivInstrumentFM::Operator& op=chan[i].state.op[j];
+        if (isMuted[i] || !op.enable) {
+          rWrite(baseAddr+ADDR_TL,127);
+        } else {
+          if (KVS(i,j)) {
+            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
+          } else {
+            rWrite(baseAddr+ADDR_TL,op.tl);
+          }
+        }
+      }
+    }
+
+    if (i>=5 && chan[i].dacMode) {
+      if (NEW_ARP_STRAT) {
+        chan[i].handleArp();
+      } else if (chan[i].std.arp.had && !chan[i].rawFreq) {
+        if (!chan[i].inPorta) {
+          chan[i].baseFreq=parent->calcBaseFreq(1,1,parent->calcArp(chan[i].note,chan[i].std.arp.val),false);
+        }
+        chan[i].freqChanged=true;
+      }
+    } else {
+      if (NEW_ARP_STRAT) {
+        chan[i].handleArp();
+      } else if (chan[i].std.arp.had && !chan[i].rawFreq) {
+        if (!chan[i].inPorta) {
+          chan[i].baseFreq=NOTE_FNUM_BLOCK(parent->calcArp(chan[i].note,chan[i].std.arp.val),11,chan[i].state.block);
+        }
+        chan[i].freqChanged=true;
+      }
+    }
+
+    if (chipModel!=OPN_YM2203) {
+      if (i>=5 && chan[i].dacMode) {
+        if (chan[i].std.panL.had) {
+          chan[5].pan&=1;
+          chan[5].pan|=chan[i].std.panL.val?2:0;
+        }
+        if (chan[i].std.panR.had) {
+          chan[5].pan&=2;
+          chan[5].pan|=chan[i].std.panR.val?1:0;
+        }
+        if (chan[i].std.panL.had || chan[i].std.panR.had) {
+          rWrite(chanOffs[5]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[5].pan<<6))|(chan[5].state.fms&7)|((chan[5].state.ams&3)<<4));
+        }
+      } else {
+        if (chan[i].std.panL.had) {
+          chan[i].pan=chan[i].std.panL.val&3;
+          if (i<6) {
+            rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+          }
+        }
+      }
+    }
+
+    if (chan[i].std.pitch.had) {
+      if (chan[i].std.pitch.mode) {
+        chan[i].pitch2+=chan[i].std.pitch.val;
+        CLAMP_VAR(chan[i].pitch2,-1048576,1048575);
+      } else {
+        chan[i].pitch2=chan[i].std.pitch.val;
+      }
+      chan[i].freqChanged=true;
+    }
+
+    if (i>=5 && chan[i].std.phaseReset.had) {
+      if (chan[i].std.phaseReset.val==1 && chan[i].dacMode) {
+        chan[i].dacPos=0;
+      }
+    }
+
+    if (i>=6) continue;
+
+    if (chan[i].std.phaseReset.had) {
+      if (chan[i].std.phaseReset.val==1 && chan[i].active) {
+        chan[i].keyOn=true;
+      }
+    }
+
+    if (chan[i].std.alg.had) {
+      chan[i].state.alg=chan[i].std.alg.val;
+      rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
+      if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
+        unsigned short baseAddr=chanOffs[i]|opOffs[j];
+        DivInstrumentFM::Operator& op=chan[i].state.op[j];
+        if (isMuted[i] || !op.enable) {
+          rWrite(baseAddr+ADDR_TL,127);
+        } else {
+          if (KVS(i,j)) {
+            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
+          } else {
+            rWrite(baseAddr+ADDR_TL,op.tl);
+          }
+        }
+      }
+    }
+    if (chan[i].std.fb.had) {
+      chan[i].state.fb=chan[i].std.fb.val;
+      rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
+    }
+
+    if (chipModel!=OPN_YM2203) {
+      if (chan[i].std.fms.had) {
+        chan[i].state.fms=chan[i].std.fms.val;
+        rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+      }
+      if (chan[i].std.ams.had) {
+        chan[i].state.ams=chan[i].std.ams.val;
+        rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+      }
+      if (chan[i].std.ex3.had) {
+        lfoValue=(chan[i].std.ex3.val>7)?0:(8|(chan[i].std.ex3.val&7));
+        rWrite(0x22,lfoValue);
+      }
+    }
+
+    if (chan[i].std.ex4.had && chan[i].active) {
+      chan[i].opMask=chan[i].std.ex4.val&15;
+      chan[i].opMaskChanged=true;
+    }
+    for (int j=0; j<4; j++) {
+      unsigned short baseAddr=chanOffs[i]|opOffs[j];
+      DivInstrumentFM::Operator& op=chan[i].state.op[j];
+      DivMacroInt::IntOp& m=chan[i].std.op[j];
+      if (m.am.had) {
+        op.am=m.am.val;
+        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+      }
+      if (m.ar.had) {
+        op.ar=m.ar.val;
+        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+      }
+      if (m.dr.had) {
+        op.dr=m.dr.val;
+        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+      }
+      if (m.mult.had) {
+        op.mult=m.mult.val;
+        rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+      }
+      if (m.rr.had) {
+        op.rr=m.rr.val;
+        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+      }
+      if (m.sl.had) {
+        op.sl=m.sl.val;
+        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+      }
+      if (m.tl.had) {
+        op.tl=m.tl.val;
+        if (isMuted[i] || !op.enable) {
+          rWrite(baseAddr+ADDR_TL,127);
+        } else {
+          if (KVS(i,j)) {
+            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
+          } else {
+            rWrite(baseAddr+ADDR_TL,op.tl);
+          }
+        }
+      }
+      if (m.rs.had) {
+        op.rs=m.rs.val;
+        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+      }
+      if (m.dt.had) {
+        op.dt=m.dt.val;
+        rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+      }
+      if (m.d2r.had) {
+        op.d2r=m.d2r.val;
+        rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
+      }
+      if (m.ssg.had) {
+        op.ssgEnv=m.ssg.val;
+        rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
+      }
+    }
+  }
+
+  // flush pending writes
+  // TODO: we flush starting from 16 on non-OPN2 chips. why?
+  for (int i=0; i<((chipModel==OPN_YM2203)?256:512); i++) {
+    if (pendingWrites[i]!=oldWrites[i]) {
+      if (chipModel==OPN_YM2612 && i==0x2b && pendingWrites[i]!=0 && !parent->song.compatFlags.brokenDACMode) {
+        if (chan[5].keyOn) chan[5].keyOn=false;
+        chan[5].keyOff=true;
+      }
+      immWrite(i,pendingWrites[i]&0xff);
+      oldWrites[i]=pendingWrites[i];
+    }
+  }
+
+  for (int i=0; i<6; i++) {
+    if (i==2 && extMode) continue;
+    if (chan[i].keyOn || chan[i].keyOff) {
+      immWrite(0x28,0x00|konOffs[i]);
+      if (chan[i].hardReset && chan[i].keyOn) {
+        mustHardReset=true;
+        for (int j=0; j<4; j++) {
+          unsigned short baseAddr=chanOffs[i]|opOffs[j];
+          immWrite(baseAddr+ADDR_SL_RR,0x0f);
+          hardResetElapsed++;
+        }
+      }
+      chan[i].keyOff=false;
+    }
+  }
+
+  for (int i=0; i<7; i++) {
+    if (i==2 && extMode) continue;
+    if (chan[i].freqChanged) {
+      if (chan[i].rawFreq) {
+        chan[i].freq=(chan[i].baseFreq+chan[i].pitch)&0x3fff;
+      } else if (parent->song.compatFlags.linearPitch) {
+        chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,chipClock,CHIP_FREQBASE,11,chan[i].state.block);
+      } else {
+        int fNum=parent->calcFreq(chan[i].baseFreq&0x7ff,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,chipClock,CHIP_FREQBASE,11);
+        int block=(chan[i].baseFreq&0xf800)>>11;
+        if (fNum<0) fNum=0;
+        if (fNum>2047) {
+          while (block<7) {
+            fNum>>=1;
+            block++;
+          }
+          if (fNum>2047) fNum=2047;
+        }
+        chan[i].freq=(block<<11)|fNum;
+      }
+      if (!chan[i].rawFreq) {
+        if (chan[i].freq>0x3fff) chan[i].freq=0x3fff;
+      }
+      if (i<6) {
+        immWrite(chanOffs[i]+ADDR_FREQH,chan[i].freq>>8);
+        immWrite(chanOffs[i]+ADDR_FREQ,chan[i].freq&0xff);
+         hardResetElapsed+=2;
+      }
+      if (chan[i].dacMode) {
+        double off=1.0;
+        if (chan[i].dacSample>=0 && chan[i].dacSample<parent->song.sampleLen) {
+          DivSample* s=parent->getSample(chan[i].dacSample);
+          if (s->centerRate<1) {
+            off=1.0;
+          } else {
+            off=(double)s->centerRate/parent->getCenterRate();
+          }
+        }
+        if (chan[i].rawFreq) {
+          chan[i].freq=chan[i].baseFreq;
+          chan[i].dacRate=chan[i].freq;
+        } else {
+          chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,1,1);
+          chan[i].dacRate=chan[i].freq*off;
+        }
+        if (chan[i].dacRate<1) chan[i].dacRate=1;
+        if (dumpWrites && !isMuted[i]) addWrite(0xffff0001,chan[i].dacRate);
+      }
+      chan[i].freqChanged=false;
+    }
+    if ((chan[i].keyOn || chan[i].opMaskChanged) && !chan[i].hardReset) {
+      if (i<6) {
+        immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
+        hardResetElapsed++;
+      }
+      chan[i].opMaskChanged=false;
+      chan[i].keyOn=false;
+    }
+  }
+
+  ///
+  /// TODO: unify all of this!!!
+  ///
+
+  if (chipModel==OPN_YM2608) {
+    // RSS
+    for (int i=0; i<6; i++) {
+      adpcmAChan[i].std.next();
+      if (adpcmAChan[i].std.vol.had) {
+        adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
+      }
+      if (adpcmAChan[i].std.duty.had) {
+        if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
+          globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
+          immWrite(0x11,globalADPCMAVolume);
+          hardResetElapsed++;
+        }
+      }
+      if (adpcmAChan[i].std.panL.had) {
+        adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
+      }
+      if (adpcmAChan[i].std.phaseReset.had) {
+        if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
+          adpcmAChan[i].keyOn=true;
+        }
+      }
+      if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
+        immWrite(0x18+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
+        hardResetElapsed++;
+      }
+      if (adpcmAChan[i].keyOff) {
+        writeADPCMAOff|=(1<<i);
+        adpcmAChan[i].keyOff=false;
+      }
+      if (adpcmAChan[i].keyOn) {
+        writeADPCMAOn|=(1<<i);
+        adpcmAChan[i].keyOn=false;
+      }
+    }
+    // ADPCM-B
+    adpcmBChan[0].std.next();
+
+    if (adpcmBChan[0].std.vol.had) {
+      adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
+      immWrite(0x10b,adpcmBChan[0].outVol);
+      hardResetElapsed++;
+    }
+
+    if (NEW_ARP_STRAT) {
+      adpcmBChan[0].handleArp();
+    } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
+      if (!adpcmBChan[0].inPorta) {
+        adpcmBChan[0].baseFreq=NOTE_ADPCMB(parent->calcArp(adpcmBChan[0].note,adpcmBChan[0].std.arp.val));
+      }
+      adpcmBChan[0].freqChanged=true;
+    }
+
+    if (adpcmBChan[0].std.pitch.had) {
+      if (adpcmBChan[0].std.pitch.mode) {
+        adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
+        CLAMP_VAR(adpcmBChan[0].pitch2,-65535,65535);
+      } else {
+        adpcmBChan[0].pitch2=adpcmBChan[0].std.pitch.val;
+      }
+      adpcmBChan[0].freqChanged=true;
+    }
+
+    if (adpcmBChan[0].std.panL.had) {
+      if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
+        adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
+        if (!isBMuted[0]) {
+          immWrite(0x101,(isBMuted[0]?0:(adpcmBChan[0].pan<<6))|memConfig);
+          hardResetElapsed++;
+        }
+      }
+    }
+    if (adpcmBChan[0].std.phaseReset.had) {
+      if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
+        adpcmBChan[0].keyOn=true;
+      }
+    }
+
+    if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+      if (adpcmBChan[0].rawFreq) {
+        adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
+      } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+        double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
+        adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
+      } else {
+        adpcmBChan[0].freq=0;
+      }
+      if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
+      if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
+      immWrite(0x109,adpcmBChan[0].freq&0xff);
+      immWrite(0x10a,(adpcmBChan[0].freq>>8)&0xff);
+      hardResetElapsed+=2;
+      if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+        if (adpcmBChan[0].keyOff) {
+          immWrite(0x100,0x01); // reset
+          hardResetElapsed++;
+        }
+        if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
+          if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+            DivSample* s=parent->getSample(adpcmBChan[0].sample);
+            immWrite(0x100,(s->isLoopable())?0xb0:0xa0); // start/repeat
+            hardResetElapsed++;
+          }
+        }
+        adpcmBChan[0].keyOn=false;
+        adpcmBChan[0].keyOff=false;
+      }
+      adpcmBChan[0].freqChanged=false;
+    }
+
+    if (writeADPCMAOff) {
+      immWrite(0x10,0x80|writeADPCMAOff);
+      hardResetElapsed++;
+      writeADPCMAOff=0;
+    }
+
+    if (writeADPCMAOn) {
+      immWrite(0x10,writeADPCMAOn);
+      hardResetElapsed++;
+      writeADPCMAOn=0;
+    }
+  }
+
+  if (chipModel==OPN_YM2610) {
+    // ADPCM-A
+    for (int i=0; i<6; i++) {
+      adpcmAChan[i].std.next();
+      if (adpcmAChan[i].std.vol.had) {
+        adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
+      }
+      if (adpcmAChan[i].std.duty.had) {
+        if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
+          globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
+          immWrite(0x101,globalADPCMAVolume);
+          hardResetElapsed++;
+        }
+      }
+      if (adpcmAChan[i].std.panL.had) {
+        adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
+      }
+      if (adpcmAChan[i].std.phaseReset.had) {
+        if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
+          adpcmAChan[i].keyOn=true;
+        }
+      }
+      if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
+        immWrite(0x108+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
+        hardResetElapsed++;
+      }
+
+      if (adpcmAChan[i].keyOff) {
+        writeADPCMAOff|=(1<<i);
+        adpcmAChan[i].keyOff=false;
+      }
+      if (adpcmAChan[i].keyOn) {
+        if (adpcmAChan[i].sample>=0 && adpcmAChan[i].sample<parent->song.sampleLen) {
+          writeADPCMAOn|=(1<<i);
+        }
+        adpcmAChan[i].keyOn=false;
+      }
+    }
+
+    // ADPCM-B
+    adpcmBChan[0].std.next();
+
+    if (adpcmBChan[0].std.vol.had) {
+      adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
+      immWrite(0x1b,adpcmBChan[0].outVol);
+      hardResetElapsed++;
+    }
+
+    if (NEW_ARP_STRAT) {
+      adpcmBChan[0].handleArp();
+    } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
+      if (!adpcmBChan[0].inPorta) {
+        adpcmBChan[0].baseFreq=NOTE_ADPCMB(parent->calcArp(adpcmBChan[0].note,adpcmBChan[0].std.arp.val));
+      }
+      adpcmBChan[0].freqChanged=true;
+    }
+
+    if (adpcmBChan[0].std.pitch.had) {
+      if (adpcmBChan[0].std.pitch.mode) {
+        adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
+        CLAMP_VAR(adpcmBChan[0].pitch2,-65535,65535);
+      } else {
+        adpcmBChan[0].pitch2=adpcmBChan[0].std.pitch.val;
+      }
+      adpcmBChan[0].freqChanged=true;
+    }
+
+    if (adpcmBChan[0].std.panL.had) {
+      if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
+        adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
+        if (!isBMuted[0]) {
+          immWrite(0x11,(isBMuted[0]?0:(adpcmBChan[0].pan<<6)));
+          hardResetElapsed++;
+        }
+      }
+    }
+    if (adpcmBChan[0].std.phaseReset.had) {
+      if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
+        adpcmBChan[0].keyOn=true;
+      }
+    }
+
+    if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+      if (adpcmBChan[0].rawFreq) {
+        adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
+      } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+        double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
+        adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
+      } else {
+        adpcmBChan[0].freq=0;
+      }
+      if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
+      if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
+      immWrite(0x19,adpcmBChan[0].freq&0xff);
+      immWrite(0x1a,(adpcmBChan[0].freq>>8)&0xff);
+      hardResetElapsed+=2;
+
+      if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+        immWrite(0x10,0x01); // reset
+        hardResetElapsed++;
+        if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
+          if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+            DivSample* s=parent->getSample(adpcmBChan[0].sample);
+            immWrite(0x10,(s->isLoopable())?0x90:0x80); // start/repeat
+            hardResetElapsed++;
+          }
+        }
+        adpcmBChan[0].keyOn=false;
+        adpcmBChan[0].keyOff=false;
+      }
+      adpcmBChan[0].freqChanged=false;
+    }
+
+    if (writeADPCMAOff) {
+      immWrite(0x100,0x80|writeADPCMAOff);
+      hardResetElapsed++;
+      writeADPCMAOff=0;
+    }
+
+    if (writeADPCMAOn) {
+      immWrite(0x100,writeADPCMAOn);
+      hardResetElapsed++;
+      writeADPCMAOn=0;
+    }
+  }
+
+  // hard reset handling
+  if (mustHardReset) {
+    immWrite(0xfffffffe,hardResetCycles-hardResetElapsed);
+    for (int i=0; i<7; i++) {
+      if (i==2 && extMode) continue;
+      if ((chan[i].keyOn || chan[i].opMaskChanged) && chan[i].hardReset) {
+        if (i<6) {
+          // restore SL/RR
+          for (int j=0; j<4; j++) {
+            unsigned short baseAddr=chanOffs[i]|opOffs[j];
+            DivInstrumentFM::Operator& op=chan[i].state.op[j];
+            immWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+          }
+          immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
+        }
+        chan[i].opMaskChanged=false;
+        chan[i].keyOn=false;
+      }
+    }
+  }
+
+  ///
+  /// - ExtCh (post) -
+  ///
+  bool writeNoteOn=false;
+  unsigned char writeMask=2;
+  unsigned char hardResetMask=0;
+  if (extMode) for (int i=0; i<4; i++) {
+    if (opChan[i].freqChanged) {
+      if (opChan[i].rawFreq) {
+        opChan[i].freq=(opChan[i].baseFreq+opChan[i].pitch2)&0x3fff;
+      } else if (parent->song.compatFlags.linearPitch) {
+        opChan[i].freq=parent->calcFreq(opChan[i].baseFreq,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2,chipClock,CHIP_FREQBASE,11,sharedExtBlock?chan[extChanOffs].state.block:opChan[i].block);
+      } else {
+        int fNum=parent->calcFreq(opChan[i].baseFreq&0x7ff,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2);
+        int block=(opChan[i].baseFreq&0xf800)>>11;
+        if (fNum<0) fNum=0;
+        if (fNum>2047) {
+          while (block<7) {
+            fNum>>=1;
+            block++;
+          }
+          if (fNum>2047) fNum=2047;
+        }
+        opChan[i].freq=(block<<11)|fNum;
+      }
+      // TODO: i think there was a typo here. I just fixed it.
+      if (!opChan[i].rawFreq) {
+        if (opChan[i].freq>0x3fff) opChan[i].freq=0x3fff;
+      }
+      immWrite(opChanOffsH[i],opChan[i].freq>>8);
+      immWrite(opChanOffsL[i],opChan[i].freq&0xff);
+      opChan[i].freqChanged=false;
+    }
+    writeMask|=(unsigned char)(opChan[i].mask && opChan[i].active)<<(4+i);
+    if (opChan[i].keyOn) {
+      writeNoteOn=true;
+      if (opChan[i].mask) {
+        writeMask|=1<<(4+i);
+        if (opChan[i].hardReset) {
+          hardResetMask|=1<<(4+i);
+        }
+      }
+      if (!opChan[i].hardReset) {
+        opChan[i].keyOn=false;
+      }
+    }
+  }
+
+  ///
+  /// - CSM -
+  ///
+  if (extMode) {
+    if (csmChanActual[0].freqChanged) {
+      int wf=0;
+      csmChanActual[0].freq=csmChanActual[0].calcFreq();
+      if (csmChanActual[0].rawFreq) {
+        wf=csmChanActual[0].freq&0x3ff;
+      } else {
+        if (csmChanActual[0].freq<1) csmChanActual[0].freq=1;
+        if (csmChanActual[0].freq>1024) csmChanActual[0].freq=1024;
+        wf=0x400-csmChanActual[0].freq;
+      }
+      immWrite(0x24,wf>>2);
+      immWrite(0x25,wf&3);
+      csmChanActual[0].freqChanged=false;
+    }
+
+    if (csmChanActual[0].keyOff || csmChanActual[0].keyOn) {
+      writeNoteOn=true;
+      for (int i=0; i<4; i++) {
+        writeMask|=opChan[i].active<<(4+i);
+      }
+    }
+  }
+
+  if (writeNoteOn) {
+    if (csmChanActual[0].active) { // CSM
+      writeMask^=0xf0;
+    }
+    writeMask^=hardResetMask;
+    immWrite(0x28,writeMask);
+    writeMask^=hardResetMask;
+
+    // hard reset handling
+    if (mustHardReset) {
+      immWrite(0xfffffffe,hardResetCycles-hardResetElapsed);
+      for (int i=0; i<4; i++) {
+        if (opChan[i].keyOn && opChan[i].hardReset) {
+          // restore SL/RR
+          unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[i];
+          DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[i];
+          immWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+          opChan[i].keyOn=false;
+        }
+      }
+      immWrite(0x28,writeMask);
+    }
+  }
+
+  if (extMode) {
+    if (csmChanActual[0].keyOn) {
+      immWrite(0x27,0x81);
+      csmChanActual[0].keyOn=false;
+    }
+    if (csmChanActual[0].keyOff) {
+      immWrite(0x27,0x40);
+      csmChanActual[0].keyOff=false;
+    }
+  }
 }
 
 int DivPlatformOPN::dispatchFM(DivCommand c) {

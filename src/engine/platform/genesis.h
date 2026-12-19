@@ -47,9 +47,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     int lleOscData[6];
     int dacShifter, o_lro, o_bco;
 
-    int interruptSim;
-    int interruptSimCycles;
-  
     unsigned char dacVolTable[128];
   
     friend void putDispatchChip(void*,int);
@@ -69,7 +66,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     DivSamplePos getSamplePos(int ch);
     DivDispatchOscBuffer* getOscBuffer(int chan);
     void reset();
-    void tick(bool sysTick=true);
     int getOutputCount();
     void setYMFM(unsigned char use);
     float getPostAmp();

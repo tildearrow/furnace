@@ -34,7 +34,6 @@ class DivPlatformYM2610B: public DivPlatformYM2610Base {
     unsigned char isCSM;
     void acquire(short** buf, size_t len);
     DivDispatchOscBuffer* getOscBuffer(int chan);
-    void tick(bool sysTick=true);
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
     const char** getRegisterSheet();
