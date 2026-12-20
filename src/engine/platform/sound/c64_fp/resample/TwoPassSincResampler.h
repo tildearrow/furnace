@@ -29,7 +29,7 @@
 #include "Resampler.h"
 #include "SincResampler.h"
 
-#include "siddefs-fp.h"
+#include "../siddefs-fp.h"
 
 namespace reSIDfp
 {

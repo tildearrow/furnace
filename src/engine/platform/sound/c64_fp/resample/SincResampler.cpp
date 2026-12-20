@@ -35,7 +35,7 @@
 #include <cmath>
 #include <cstdint>
 
-#include "siddefs-fp.h"
+#include "../siddefs-fp.h"
 
 #ifdef __cpp_lib_math_constants
 #  include <numbers>
