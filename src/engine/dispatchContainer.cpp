@@ -19,7 +19,6 @@
 
 #include "blip_buf.h"
 #include "engine.h"
-#include "platform/genesis.h"
 #include "platform/msm5232.h"
 #include "platform/msm6258.h"
 #include "platform/msm6295.h"
@@ -37,6 +36,7 @@
 #include "platform/ym2608.h"
 #include "platform/ym2610.h"
 #include "platform/ym2610b.h"
+#include "platform/ym2612.h"
 #include "platform/ay.h"
 #include "platform/ay8930.h"
 #include "platform/opl.h"
@@ -235,16 +235,16 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
       ((DivPlatformOPL*)dispatch)->setOPLType(759,false);
       break;
     case DIV_SYSTEM_YM2612:
-      dispatch=new DivPlatformGenesis;
+      dispatch=new DivPlatformYM2612;
       if (isRender) {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
       }
-      ((DivPlatformGenesis*)dispatch)->setSoftPCM(false);
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(false);
       break;
     case DIV_SYSTEM_YM2612_EXT:
-      dispatch=new DivPlatformGenesis({
+      dispatch=new DivPlatformYM2612({
         {OPN_CH_FM,     0},
         {OPN_CH_FM,     1},
         {OPN_CH_EXTCH,  0},
@@ -256,14 +256,14 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_FM_DAC, 5}
       });
       if (isRender) {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
       }
-      ((DivPlatformGenesis*)dispatch)->setSoftPCM(false);
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(false);
       break;
     case DIV_SYSTEM_YM2612_CSM:
-      dispatch=new DivPlatformGenesis({
+      dispatch=new DivPlatformYM2612({
         {OPN_CH_FM,     0},
         {OPN_CH_FM,     1},
         {OPN_CH_EXTCH,  0},
@@ -276,14 +276,14 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_CSM, 0}
       });
       if (isRender) {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
       }
-      ((DivPlatformGenesis*)dispatch)->setSoftPCM(false);
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(false);
       break;
     case DIV_SYSTEM_YM2612_DUALPCM:
-      dispatch=new DivPlatformGenesis({
+      dispatch=new DivPlatformYM2612({
         {OPN_CH_FM,     0},
         {OPN_CH_FM,     1},
         {OPN_CH_FM,     2},
@@ -293,14 +293,14 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_FM_DAC, 6}
       });
       if (isRender) {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
       }
-      ((DivPlatformGenesis*)dispatch)->setSoftPCM(true);
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(true);
       break;
     case DIV_SYSTEM_YM2612_DUALPCM_EXT:
-      dispatch=new DivPlatformGenesis({
+      dispatch=new DivPlatformYM2612({
         {OPN_CH_FM,     0},
         {OPN_CH_FM,     1},
         {OPN_CH_EXTCH,  0},
@@ -314,11 +314,11 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_CSM, 0}
       });
       if (isRender) {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
       } else {
-        ((DivPlatformGenesis*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
       }
-      ((DivPlatformGenesis*)dispatch)->setSoftPCM(true);
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(true);
       break;
     case DIV_SYSTEM_SMS:
       dispatch=new DivPlatformSMS;

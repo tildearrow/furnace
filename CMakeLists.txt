@@ -848,7 +848,6 @@ src/engine/s98Ops.cpp
 
 src/engine/platform/abstract.cpp
 src/engine/platform/opn.cpp
-src/engine/platform/genesis.cpp
 src/engine/platform/sms.cpp
 src/engine/platform/opll.cpp
 src/engine/platform/gb.cpp
@@ -862,6 +861,7 @@ src/engine/platform/ym2203.cpp
 src/engine/platform/ym2608.cpp
 src/engine/platform/ym2610.cpp
 src/engine/platform/ym2610b.cpp
+src/engine/platform/ym2612.cpp
 src/engine/platform/ay.cpp
 src/engine/platform/ay8930.cpp
 src/engine/platform/opl.cpp

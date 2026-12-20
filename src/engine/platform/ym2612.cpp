@@ -17,7 +17,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#include "genesis.h"
+#include "ym2612.h"
 #include "../engine.h"
 #include "../../ta-log.h"
 #include <string.h>
@@ -53,7 +53,7 @@ void DivOPNInterface::clock(int cycles) {
   }
 }
 
-void DivPlatformGenesis::processDAC(int iRate) {
+void DivPlatformYM2612::processDAC(int iRate) {
   if (interruptSim>0) {
     interruptSim--;
     return;
@@ -140,7 +140,7 @@ void DivPlatformGenesis::processDAC(int iRate) {
   }
 }
 
-void DivPlatformGenesis::acquire_nuked(short** buf, size_t len) {
+void DivPlatformYM2612::acquire_nuked(short** buf, size_t len) {
   thread_local short o[2];
   thread_local int os[2];
 
@@ -246,7 +246,7 @@ void DivPlatformGenesis::acquire_nuked(short** buf, size_t len) {
   }
 }
 
-void DivPlatformGenesis::acquire_ymfm(short** buf, size_t len) {
+void DivPlatformYM2612::acquire_ymfm(short** buf, size_t len) {
   thread_local int os[2];
 
   ymfm::ym2612::fm_engine* fme=fm_ymfm->debug_engine();
@@ -354,7 +354,7 @@ const unsigned char chanMap276[6]={
 };
 
 // thanks LTVA
-inline void DivPlatformGenesis::acquire276OscSub(int h) {
+inline void DivPlatformYM2612::acquire276OscSub(int h) {
   if (fm_276.fsm_cnt2[1]==0 && llePrevCycle!=0) {
     lleCycle=0;
   }
@@ -411,7 +411,7 @@ inline void DivPlatformGenesis::acquire276OscSub(int h) {
 }
 
 // thanks LTVA
-void DivPlatformGenesis::acquire_nuked276(short** buf, size_t len) {
+void DivPlatformYM2612::acquire_nuked276(short** buf, size_t len) {
   for (int i=0; i<7; i++) {
     oscBuf[i]->begin(len);
   }
@@ -646,7 +646,7 @@ void DivPlatformGenesis::acquire_nuked276(short** buf, size_t len) {
   }
 }
 
-void DivPlatformGenesis::acquire(short** buf, size_t len) {
+void DivPlatformYM2612::acquire(short** buf, size_t len) {
   if (useYMFM==2) {
     acquire_nuked276(buf,len);
   } else if (useYMFM==1) {
@@ -656,7 +656,7 @@ void DivPlatformGenesis::acquire(short** buf, size_t len) {
   }
 }
 
-void DivPlatformGenesis::fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
+void DivPlatformYM2612::fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
   writes.clear();
   for (size_t i=0; i<len; i++) {
     processDAC(sRate);
@@ -675,7 +675,7 @@ void DivPlatformGenesis::fillStream(std::vector<DivDelayedWrite>& stream, int sR
   regWrites.clear();
 }
 
-DivSamplePos DivPlatformGenesis::getSamplePos(int ch) {
+DivSamplePos DivPlatformYM2612::getSamplePos(int ch) {
   if (!chan[5].dacMode) return DivSamplePos();
   if (ch<5) return DivSamplePos();
   if (ch>5 && !softPCM) return DivSamplePos();
@@ -686,11 +686,11 @@ DivSamplePos DivPlatformGenesis::getSamplePos(int ch) {
   );
 }
 
-float DivPlatformGenesis::getPostAmp() {
+float DivPlatformYM2612::getPostAmp() {
   return 2.0f;
 }
 
-void DivPlatformGenesis::reset() {
+void DivPlatformYM2612::reset() {
   DivPlatformOPN::reset();
 
   if (useYMFM==2) {
@@ -768,23 +768,23 @@ void DivPlatformGenesis::reset() {
   if (dumpWrites) addWrite(0xffff0003,0);
 }
 
-int DivPlatformGenesis::getOutputCount() {
+int DivPlatformYM2612::getOutputCount() {
   return 2;
 }
 
-int DivPlatformGenesis::getPortaFloor(int ch) {
+int DivPlatformYM2612::getPortaFloor(int ch) {
   return 60;
 }
 
-void DivPlatformGenesis::setYMFM(unsigned char use) {
+void DivPlatformYM2612::setYMFM(unsigned char use) {
   useYMFM=use;
 }
 
-void DivPlatformGenesis::setSoftPCM(bool value) {
+void DivPlatformYM2612::setSoftPCM(bool value) {
   softPCM=value;
 }
 
-void DivPlatformGenesis::setFlags(const DivConfig& flags) {
+void DivPlatformYM2612::setFlags(const DivConfig& flags) {
   switch (flags.getInt("clockSel",0)) {
     case 1:
       chipClock=COLOR_PAL*12.0/7.0;
@@ -845,7 +845,7 @@ void DivPlatformGenesis::setFlags(const DivConfig& flags) {
   notifyPitchTable();
 }
 
-int DivPlatformGenesis::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
+int DivPlatformYM2612::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
   DivPlatformOPN::init(p,channels,sugRate,flags);
   dumpWrites=false;
   chipType=0;
@@ -863,10 +863,10 @@ int DivPlatformGenesis::init(DivEngine* p, int channels, int sugRate, const DivC
   return 10;
 }
 
-void DivPlatformGenesis::quit() {
+void DivPlatformYM2612::quit() {
   if (fm_ymfm!=NULL) delete fm_ymfm;
   DivPlatformOPN::quit();
 }
 
-DivPlatformGenesis::~DivPlatformGenesis() {
+DivPlatformYM2612::~DivPlatformYM2612() {
 }

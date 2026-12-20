@@ -26,7 +26,7 @@ extern "C" {
 #include "../../../extern/YMF276-LLE/fmopn2.h"
 }
 
-class DivPlatformGenesis: public DivPlatformOPN {
+class DivPlatformYM2612: public DivPlatformOPN {
   protected:
     ym3438_t fm;
     fmopn2_t fm_276;
@@ -73,7 +73,7 @@ class DivPlatformGenesis: public DivPlatformOPN {
     int getPortaFloor(int ch);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformGenesis(const std::initializer_list<OPNChannelDef>& chDef={
+    DivPlatformYM2612(const std::initializer_list<OPNChannelDef>& chDef={
       {OPN_CH_FM,     0},
       {OPN_CH_FM,     1},
       {OPN_CH_FM,     2},
@@ -88,6 +88,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
         chDef,
         9437184.0, 72, 32
       ) {}
-    ~DivPlatformGenesis();
+    ~DivPlatformYM2612();
 };
 #endif
