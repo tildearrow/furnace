@@ -1964,7 +1964,7 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
       adpcmBChan[c.chan].macroInit(ins);
       if (!adpcmBChan[c.chan].std.vol.will) {
         adpcmBChan[c.chan].outVol=adpcmBChan[c.chan].vol;
-        immWrite(0x1b,adpcmBChan[c.chan].outVol);
+        immWrite((chipModel==OPN_YM2608)?0x10b:0x1b,adpcmBChan[c.chan].outVol);
       }
       if (c.value!=DIV_NOTE_NULL) {
         adpcmBChan[c.chan].sample=ins->amiga.getSample(c.value);
@@ -1974,12 +1974,24 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
       }
       if (adpcmBChan[c.chan].sample>=0 && adpcmBChan[c.chan].sample<parent->song.sampleLen) {
         DivSample* s=parent->getSample(adpcmBChan[c.chan].sample);
-        immWrite(0x12,(sampleOffB[adpcmBChan[c.chan].sample]>>8)&0xff);
-        immWrite(0x13,sampleOffB[adpcmBChan[c.chan].sample]>>16);
         int end=sampleOffB[adpcmBChan[c.chan].sample]+s->lengthB-1;
-        immWrite(0x14,(end>>8)&0xff);
-        immWrite(0x15,end>>16);
-        immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+
+        if (chipModel==OPN_YM2608) {
+          // TODO: is there any reason we reset here instead of tick()?
+          immWrite(0x100,0x01); // reset
+          immWrite(0x102,(sampleOffB[adpcmBChan[c.chan].sample]>>5)&0xff);
+          immWrite(0x103,(sampleOffB[adpcmBChan[c.chan].sample]>>13)&0xff);
+          immWrite(0x104,(end>>5)&0xff);
+          immWrite(0x105,(end>>13)&0xff);
+          immWrite(0x101,(isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6))|memConfig);
+        } else {
+          immWrite(0x12,(sampleOffB[adpcmBChan[c.chan].sample]>>8)&0xff);
+          immWrite(0x13,sampleOffB[adpcmBChan[c.chan].sample]>>16);
+          immWrite(0x14,(end>>8)&0xff);
+          immWrite(0x15,end>>16);
+          immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+        }
+
         if (c.value!=DIV_NOTE_NULL) {
           adpcmBChan[c.chan].note=c.value;
           adpcmBChan[c.chan].rawFreq=c.value&DIV_NOTE_RAW_FLAG;
@@ -1993,11 +2005,19 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
         adpcmBChan[c.chan].active=true;
         adpcmBChan[c.chan].keyOn=true;
       } else {
-        immWrite(0x10,0x01); // reset
-        immWrite(0x12,0);
-        immWrite(0x13,0);
-        immWrite(0x14,0);
-        immWrite(0x15,0);
+        if (chipModel==OPN_YM2608) {
+          immWrite(0x100,0x01); // reset
+          immWrite(0x102,0);
+          immWrite(0x103,0);
+          immWrite(0x104,0);
+          immWrite(0x105,0);
+        } else {
+          immWrite(0x10,0x01); // reset
+          immWrite(0x12,0);
+          immWrite(0x13,0);
+          immWrite(0x14,0);
+          immWrite(0x15,0);
+        }
         break;
       }
       break;
@@ -2022,7 +2042,7 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
       if (!adpcmBChan[c.chan].std.vol.has) {
         adpcmBChan[c.chan].outVol=c.value;
       }
-      immWrite(0x1b,adpcmBChan[c.chan].outVol);
+      immWrite((chipModel==OPN_YM2608)?0x10b:0x1b,adpcmBChan[c.chan].outVol);
       break;
     }
     case DIV_CMD_GET_VOLUME: {
@@ -2041,7 +2061,11 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
       } else {
         adpcmBChan[c.chan].pan=(c.value2>0)|((c.value>0)<<1);
       }
-      immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+      if (chipModel==OPN_YM2608) {
+        immWrite(0x101,(isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6))|memConfig);
+      } else {
+        immWrite(0x11,isBMuted[c.chan]?0:(adpcmBChan[c.chan].pan<<6));
+      }
       break;
     }
     case DIV_CMD_PITCH: {
