@@ -339,7 +339,7 @@ void DivPlatformYM2610::acquire_combo(short** buf, size_t len) {
 
 
     for (int i=0; i<6; i++) {
-      oscBuf[i]->putSample(h,CLAMP(fm_nuked.ch_out[bchOffs[i]]<<1,-32768,32767));
+      oscBuf[i]->putSample(h,CLAMP(fm_nuked.ch_out[i]<<1,-32768,32767));
     }
 
     ssge->get_last_out(ssgOut);
@@ -423,9 +423,9 @@ void DivPlatformYM2610::acquire_ymfm(short** buf, size_t len) {
     buf[0][h]=os[0];
     buf[1][h]=os[1];
 
-    for (int i=0; i<6; i++) {
+    for (int i=0; i<4; i++) {
       int out=(fmChan[i]->debug_output(0)+fmChan[i]->debug_output(1))<<1;
-      oscBuf[i]->putSample(h,CLAMP(out,-32768,32767));
+      oscBuf[bchOffs[i]]->putSample(h,CLAMP(out,-32768,32767));
     }
 
     ssge->get_last_out(ssgOut);
@@ -613,7 +613,7 @@ void DivPlatformYM2610::acquire_lle(short** buf, size_t len) {
     for (int i=0; i<4; i++) {
       if (fmOut[i]<-32768) fmOut[i]=-32768;
       if (fmOut[i]>32767) fmOut[i]=32767;
-      oscBuf[i+(1+(i>>1))]->putSample(h,fmOut[i]);
+      oscBuf[bchOffs[i]]->putSample(h,fmOut[i]);
     }
     // SSG
     for (int i=0; i<3; i++) {
