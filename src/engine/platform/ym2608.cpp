@@ -932,8 +932,6 @@ int DivPlatformYM2608::init(DivEngine* p, int channels, int sugRate, const DivCo
 }
 
 void DivPlatformYM2608::quit() {
-  ay->quit();
-  delete ay;
   delete fm;
   delete[] adpcmBMem;
   DivPlatformOPN::quit();
