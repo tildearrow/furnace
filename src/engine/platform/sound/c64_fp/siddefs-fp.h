@@ -30,6 +30,14 @@
 #define HAVE_BUILTIN_EXPECT 0
 #endif
 
+#ifndef RESIDFP_INLINE
+#  define RESIDFP_INLINE inline
+#endif
+
+#ifndef RESIDFP_INLINING
+#  define RESIDFP_INLINING 1
+#endif
+
 #ifndef M_PI
 #  define M_PI    3.14159265358979323846
 #endif
