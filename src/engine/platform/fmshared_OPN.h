@@ -91,6 +91,26 @@
 
 #define IS_EXTCH_MUTED (isOpMuted[0] && isOpMuted[1] && isOpMuted[2] && isOpMuted[3])
 
+#define OPN_OSCBUF_BEGIN_ALL(_len) \
+  for (int _x=0; _x<6; _x++) { \
+    oscBuf[_x]->begin(_len); \
+    oscBufA[_x]->begin(_len); \
+  } \
+  for (int _x=0; _x<3; _x++) { \
+    oscBufSSG[_x]->begin(_len); \
+  } \
+  oscBufB[0]->begin(_len);
+
+#define OPN_OSCBUF_END_ALL(_len) \
+  for (int _x=0; _x<6; _x++) { \
+    oscBuf[_x]->end(_len); \
+    oscBufA[_x]->end(_len); \
+  } \
+  for (int _x=0; _x<3; _x++) { \
+    oscBufSSG[_x]->end(_len); \
+  } \
+  oscBufB[0]->end(_len);
+
 class DivOPNInterface: public ymfm::ymfm_interface {
   int setA, setB;
   int countA, countB;
@@ -239,6 +259,10 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannel adpcmBChan[1];
     OPNChannel csmChanActual[1];
     DivDispatchOscBuffer* oscBuf[20];
+    DivDispatchOscBuffer* oscBufSSG[3];
+    DivDispatchOscBuffer* oscBufA[6];
+    DivDispatchOscBuffer* oscBufB[1];
+    DivDispatchOscBuffer* oscBufExt[4];
     bool isMuted[20];
     bool isAMuted[6];
     bool isBMuted[1];
@@ -261,13 +285,12 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannelType chTypes[20];
     signed char chSubIndexes[20];
 
-    int extChanOffs, psgChanOffs, adpcmAChanOffs, adpcmBChanOffs, chanNum; // i really wanted to keep this constant...
+    int chanNum;
 
     double fmFreqBase;
     unsigned int fmDivBase;
     unsigned int ayDiv;
     int tfxRate;
-    unsigned char csmChan;
     unsigned char lfoValue;
     unsigned char lastExtChPan;
     unsigned char prescale;
@@ -317,47 +340,13 @@ class DivPlatformOPN: public DivPlatformFMBase {
       sampleLoaded[0]=new bool[32768];
       sampleLoaded[1]=new bool[32768];
 
-      // these are temporary and will be removed once I get everything else working.
-      bool foundExt=false;
-      bool foundPSG=false;
-      bool foundA=false;
-      bool foundB=false;
-      bool foundCSM=false;
-
+      // detect ExtCh presence
       int index=0;
       for (const OPNChannelDef& i: chDef) {
         chTypes[index]=i.type;
         switch (chTypes[index]) {
           case OPN_CH_EXTCH:
-            if (!foundExt) {
-              extChanOffs=index;
-              foundExt=true;
-              extSys=true;
-            }
-            break;
-          case OPN_CH_PSG:
-            if (!foundPSG) {
-              psgChanOffs=index;
-              foundPSG=true;
-            }
-            break;
-          case OPN_CH_ADPCM_A:
-            if (!foundA) {
-              adpcmAChanOffs=index;
-              foundA=true;
-            }
-            break;
-          case OPN_CH_ADPCM_B:
-            if (!foundB) {
-              adpcmBChanOffs=index;
-              foundB=true;
-            }
-            break;
-          case OPN_CH_CSM:
-            if (!foundCSM) {
-              csmChan=index;
-              foundCSM=true;
-            }
+            extSys=true;
             break;
           default:
             break;
@@ -381,6 +370,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
 
     void muteChannelFM(int ch, bool mute);
 
+    void setOscRates(unsigned int r);
+
     virtual ~DivPlatformOPN() {
       delete[] sampleOffA;
       delete[] sampleOffB;
@@ -397,6 +388,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     SharedChannel* getChanState(int chan);
     DivMacroInt* getChanMacroInt(int ch);
     unsigned short getPan(int chan);
+    DivDispatchOscBuffer* getOscBuffer(int chan);
     bool keyOffAffectsArp(int ch);
     bool keyOffAffectsPorta(int ch);
     void poke(unsigned int addr, unsigned short val);

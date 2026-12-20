@@ -31,14 +31,11 @@ class DivPlatformYM2610B: public DivPlatformYM2610Base {
     void acquire_lle(short** buf, size_t len);
 
   public:
-    unsigned char isCSM;
     void acquire(short** buf, size_t len);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
     const char** getRegisterSheet();
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
-    void setCSM(bool isCSM);
     void quit();
     DivPlatformYM2610B(const std::initializer_list<OPNChannelDef>& chDef={
       {OPN_CH_FM,      0},
@@ -58,8 +55,7 @@ class DivPlatformYM2610B: public DivPlatformYM2610Base {
       {OPN_CH_ADPCM_A, 5},
       {OPN_CH_ADPCM_B, 0}
     }):
-      DivPlatformYM2610Base(chDef),
-      isCSM(0) {}
+      DivPlatformYM2610Base(chDef) {}
     ~DivPlatformYM2610B();
 };
 #endif

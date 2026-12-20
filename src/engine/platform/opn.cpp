@@ -99,7 +99,7 @@ void DivPlatformOPN::tick(bool sysTick) {
       }
       if (opChan[i].hardReset && opChan[i].keyOn) {
         mustHardReset=true;
-        unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[i];
+        unsigned short baseAddr=chanOffs[2]|opOffs[i];
         immWrite(baseAddr+ADDR_SL_RR,0x0f);
         hardResetElapsed++;
       }
@@ -115,8 +115,8 @@ void DivPlatformOPN::tick(bool sysTick) {
   if (extMode && !noExtMacros) for (int i=0; i<4; i++) {
     if (opChan[i].std.vol.had) {
       opChan[i].outVol=VOL_SCALE_LOG_BROKEN(opChan[i].vol,MIN(127,opChan[i].std.vol.val),127);
-      unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[orderedOps[i]];
-      DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[orderedOps[i]];
+      unsigned short baseAddr=chanOffs[2]|opOffs[orderedOps[i]];
+      DivInstrumentFM::Operator& op=chan[2].state.op[orderedOps[i]];
       if (isOpMuted[i]) {
         rWrite(baseAddr+ADDR_TL,127);
       } else {
@@ -128,7 +128,7 @@ void DivPlatformOPN::tick(bool sysTick) {
       opChan[i].handleArp();
     } else if (opChan[i].std.arp.had && !opChan[i].rawFreq) {
       if (!opChan[i].inPorta) {
-        opChan[i].baseFreq=NOTE_FNUM_BLOCK(parent->calcArp(opChan[i].note,opChan[i].std.arp.val),11,sharedExtBlock?chan[extChanOffs].state.block:opChan[i].block);
+        opChan[i].baseFreq=NOTE_FNUM_BLOCK(parent->calcArp(opChan[i].note,opChan[i].std.arp.val),11,sharedExtBlock?chan[2].state.block:opChan[i].block);
       }
       opChan[i].freqChanged=true;
     }
@@ -145,11 +145,11 @@ void DivPlatformOPN::tick(bool sysTick) {
 
     // channel macros
     if (opChan[i].std.alg.had) {
-      chan[extChanOffs].state.alg=opChan[i].std.alg.val;
-      rWrite(chanOffs[extChanOffs]+ADDR_FB_ALG,(chan[extChanOffs].state.alg&7)|(chan[extChanOffs].state.fb<<3));
+      chan[2].state.alg=opChan[i].std.alg.val;
+      rWrite(chanOffs[2]+ADDR_FB_ALG,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
       if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
-        unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[j];
-        DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[j];
+        unsigned short baseAddr=chanOffs[2]|opOffs[j];
+        DivInstrumentFM::Operator& op=chan[2].state.op[j];
         if (isOpMuted[j] || !op.enable) {
           rWrite(baseAddr+0x40,127);
         } else {
@@ -159,19 +159,19 @@ void DivPlatformOPN::tick(bool sysTick) {
     }
     if (i==0 || fbAllOps) {
       if (opChan[i].std.fb.had) {
-        chan[extChanOffs].state.fb=opChan[i].std.fb.val;
-        rWrite(chanOffs[extChanOffs]+ADDR_FB_ALG,(chan[extChanOffs].state.alg&7)|(chan[extChanOffs].state.fb<<3));
+        chan[2].state.fb=opChan[i].std.fb.val;
+        rWrite(chanOffs[2]+ADDR_FB_ALG,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
       }
     }
 
     if (chipModel!=OPN_YM2203) {
       if (opChan[i].std.fms.had) {
-        chan[extChanOffs].state.fms=opChan[i].std.fms.val;
-        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+        chan[2].state.fms=opChan[i].std.fms.val;
+        rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
       if (opChan[i].std.ams.had) {
-        chan[extChanOffs].state.ams=opChan[i].std.ams.val;
-        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+        chan[2].state.ams=opChan[i].std.ams.val;
+        rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
       if (opChan[i].std.ex3.had) {
         lfoValue=(opChan[i].std.ex3.val>7)?0:(8|(opChan[i].std.ex3.val&7));
@@ -186,13 +186,13 @@ void DivPlatformOPN::tick(bool sysTick) {
             opChan[j].pan=opChan[i].pan;
           }
         }
-        rWrite(chanOffs[extChanOffs]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[extChanOffs].state.fms&7)|((chan[extChanOffs].state.ams&3)<<4));
+        rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
     }
 
     // param macros
-    unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[orderedOps[i]];
-    DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[orderedOps[i]];
+    unsigned short baseAddr=chanOffs[2]|opOffs[orderedOps[i]];
+    DivInstrumentFM::Operator& op=chan[2].state.op[orderedOps[i]];
     DivMacroInt::IntOp& m=opChan[i].std.op[orderedOps[i]];
     if (m.am.had) {
       op.am=m.am.val;
@@ -530,256 +530,147 @@ void DivPlatformOPN::tick(bool sysTick) {
   }
 
   ///
-  /// TODO: unify all of this!!!
+  /// - ADPCM-A/RSS + ADPCM-B -
   ///
-
-  if (chipModel==OPN_YM2608) {
-    // RSS
-    for (int i=0; i<6; i++) {
-      adpcmAChan[i].std.next();
-      if (adpcmAChan[i].std.vol.had) {
-        adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
-      }
-      if (adpcmAChan[i].std.duty.had) {
-        if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
-          globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
-          immWrite(0x11,globalADPCMAVolume);
-          hardResetElapsed++;
-        }
-      }
-      if (adpcmAChan[i].std.panL.had) {
-        adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
-      }
-      if (adpcmAChan[i].std.phaseReset.had) {
-        if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
-          adpcmAChan[i].keyOn=true;
-        }
-      }
-      if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
-        immWrite(0x18+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
+  // ADPCM-A/RSS
+  for (int i=0; i<6; i++) {
+    adpcmAChan[i].std.next();
+    if (adpcmAChan[i].std.vol.had) {
+      adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
+    }
+    if (adpcmAChan[i].std.duty.had) {
+      if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
+        globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
+        immWrite((chipModel==OPN_YM2608)?0x11:0x101,globalADPCMAVolume);
         hardResetElapsed++;
       }
-      if (adpcmAChan[i].keyOff) {
-        writeADPCMAOff|=(1<<i);
-        adpcmAChan[i].keyOff=false;
+    }
+    if (adpcmAChan[i].std.panL.had) {
+      adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
+    }
+    if (adpcmAChan[i].std.phaseReset.had) {
+      if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
+        adpcmAChan[i].keyOn=true;
       }
-      if (adpcmAChan[i].keyOn) {
+    }
+    if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
+      immWrite(((chipModel==OPN_YM2608)?0x18:0x108)+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
+      hardResetElapsed++;
+    }
+
+    if (adpcmAChan[i].keyOff) {
+      writeADPCMAOff|=(1<<i);
+      adpcmAChan[i].keyOff=false;
+    }
+    if (adpcmAChan[i].keyOn) {
+      if (chipModel==OPN_YM2608 || (adpcmAChan[i].sample>=0 && adpcmAChan[i].sample<parent->song.sampleLen)) {
         writeADPCMAOn|=(1<<i);
-        adpcmAChan[i].keyOn=false;
       }
-    }
-    // ADPCM-B
-    adpcmBChan[0].std.next();
-
-    if (adpcmBChan[0].std.vol.had) {
-      adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
-      immWrite(0x10b,adpcmBChan[0].outVol);
-      hardResetElapsed++;
-    }
-
-    if (NEW_ARP_STRAT) {
-      adpcmBChan[0].handleArp();
-    } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
-      if (!adpcmBChan[0].inPorta) {
-        adpcmBChan[0].baseFreq=NOTE_ADPCMB(parent->calcArp(adpcmBChan[0].note,adpcmBChan[0].std.arp.val));
-      }
-      adpcmBChan[0].freqChanged=true;
-    }
-
-    if (adpcmBChan[0].std.pitch.had) {
-      if (adpcmBChan[0].std.pitch.mode) {
-        adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
-        CLAMP_VAR(adpcmBChan[0].pitch2,-65535,65535);
-      } else {
-        adpcmBChan[0].pitch2=adpcmBChan[0].std.pitch.val;
-      }
-      adpcmBChan[0].freqChanged=true;
-    }
-
-    if (adpcmBChan[0].std.panL.had) {
-      if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
-        adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
-        if (!isBMuted[0]) {
-          immWrite(0x101,(isBMuted[0]?0:(adpcmBChan[0].pan<<6))|memConfig);
-          hardResetElapsed++;
-        }
-      }
-    }
-    if (adpcmBChan[0].std.phaseReset.had) {
-      if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
-        adpcmBChan[0].keyOn=true;
-      }
-    }
-
-    if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
-      if (adpcmBChan[0].rawFreq) {
-        adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
-      } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
-        double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
-        adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
-      } else {
-        adpcmBChan[0].freq=0;
-      }
-      if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
-      if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
-      immWrite(0x109,adpcmBChan[0].freq&0xff);
-      immWrite(0x10a,(adpcmBChan[0].freq>>8)&0xff);
-      hardResetElapsed+=2;
-      if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
-        if (adpcmBChan[0].keyOff) {
-          immWrite(0x100,0x01); // reset
-          hardResetElapsed++;
-        }
-        if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
-          if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
-            DivSample* s=parent->getSample(adpcmBChan[0].sample);
-            immWrite(0x100,(s->isLoopable())?0xb0:0xa0); // start/repeat
-            hardResetElapsed++;
-          }
-        }
-        adpcmBChan[0].keyOn=false;
-        adpcmBChan[0].keyOff=false;
-      }
-      adpcmBChan[0].freqChanged=false;
-    }
-
-    if (writeADPCMAOff) {
-      immWrite(0x10,0x80|writeADPCMAOff);
-      hardResetElapsed++;
-      writeADPCMAOff=0;
-    }
-
-    if (writeADPCMAOn) {
-      immWrite(0x10,writeADPCMAOn);
-      hardResetElapsed++;
-      writeADPCMAOn=0;
+      adpcmAChan[i].keyOn=false;
     }
   }
 
-  if (chipModel==OPN_YM2610) {
-    // ADPCM-A
-    for (int i=0; i<6; i++) {
-      adpcmAChan[i].std.next();
-      if (adpcmAChan[i].std.vol.had) {
-        adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
-      }
-      if (adpcmAChan[i].std.duty.had) {
-        if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
-          globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
-          immWrite(0x101,globalADPCMAVolume);
-          hardResetElapsed++;
+  // ADPCM-B
+  adpcmBChan[0].std.next();
+
+  if (adpcmBChan[0].std.vol.had) {
+    adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
+    immWrite((chipModel==OPN_YM2608)?0x10b:0x1b,adpcmBChan[0].outVol);
+    hardResetElapsed++;
+  }
+
+  if (NEW_ARP_STRAT) {
+    adpcmBChan[0].handleArp();
+  } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
+    if (!adpcmBChan[0].inPorta) {
+      adpcmBChan[0].baseFreq=NOTE_ADPCMB(parent->calcArp(adpcmBChan[0].note,adpcmBChan[0].std.arp.val));
+    }
+    adpcmBChan[0].freqChanged=true;
+  }
+
+  if (adpcmBChan[0].std.pitch.had) {
+    if (adpcmBChan[0].std.pitch.mode) {
+      adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
+      CLAMP_VAR(adpcmBChan[0].pitch2,-65535,65535);
+    } else {
+      adpcmBChan[0].pitch2=adpcmBChan[0].std.pitch.val;
+    }
+    adpcmBChan[0].freqChanged=true;
+  }
+
+  if (adpcmBChan[0].std.panL.had) {
+    if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
+      adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
+      if (!isBMuted[0]) {
+        if (chipModel==OPN_YM2608) {
+          immWrite(0x101,(isBMuted[0]?0:(adpcmBChan[0].pan<<6))|memConfig);
+        } else {
+          immWrite(0x11,(isBMuted[0]?0:(adpcmBChan[0].pan<<6)));
         }
-      }
-      if (adpcmAChan[i].std.panL.had) {
-        adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
-      }
-      if (adpcmAChan[i].std.phaseReset.had) {
-        if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
-          adpcmAChan[i].keyOn=true;
-        }
-      }
-      if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
-        immWrite(0x108+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
         hardResetElapsed++;
       }
-
-      if (adpcmAChan[i].keyOff) {
-        writeADPCMAOff|=(1<<i);
-        adpcmAChan[i].keyOff=false;
-      }
-      if (adpcmAChan[i].keyOn) {
-        if (adpcmAChan[i].sample>=0 && adpcmAChan[i].sample<parent->song.sampleLen) {
-          writeADPCMAOn|=(1<<i);
-        }
-        adpcmAChan[i].keyOn=false;
-      }
     }
-
-    // ADPCM-B
-    adpcmBChan[0].std.next();
-
-    if (adpcmBChan[0].std.vol.had) {
-      adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
-      immWrite(0x1b,adpcmBChan[0].outVol);
-      hardResetElapsed++;
+  }
+  if (adpcmBChan[0].std.phaseReset.had) {
+    if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
+      adpcmBChan[0].keyOn=true;
     }
+  }
 
-    if (NEW_ARP_STRAT) {
-      adpcmBChan[0].handleArp();
-    } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
-      if (!adpcmBChan[0].inPorta) {
-        adpcmBChan[0].baseFreq=NOTE_ADPCMB(parent->calcArp(adpcmBChan[0].note,adpcmBChan[0].std.arp.val));
-      }
-      adpcmBChan[0].freqChanged=true;
+  if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+    if (adpcmBChan[0].rawFreq) {
+      adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
+    } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+      double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
+      adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
+    } else {
+      adpcmBChan[0].freq=0;
     }
-
-    if (adpcmBChan[0].std.pitch.had) {
-      if (adpcmBChan[0].std.pitch.mode) {
-        adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
-        CLAMP_VAR(adpcmBChan[0].pitch2,-65535,65535);
-      } else {
-        adpcmBChan[0].pitch2=adpcmBChan[0].std.pitch.val;
-      }
-      adpcmBChan[0].freqChanged=true;
-    }
-
-    if (adpcmBChan[0].std.panL.had) {
-      if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
-        adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
-        if (!isBMuted[0]) {
-          immWrite(0x11,(isBMuted[0]?0:(adpcmBChan[0].pan<<6)));
-          hardResetElapsed++;
-        }
-      }
-    }
-    if (adpcmBChan[0].std.phaseReset.had) {
-      if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
-        adpcmBChan[0].keyOn=true;
-      }
-    }
-
-    if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
-      if (adpcmBChan[0].rawFreq) {
-        adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
-      } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
-        double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
-        adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
-      } else {
-        adpcmBChan[0].freq=0;
-      }
-      if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
-      if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
+    if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
+    if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
+    if (chipModel==OPN_YM2608) {
+      immWrite(0x109,adpcmBChan[0].freq&0xff);
+      immWrite(0x10a,(adpcmBChan[0].freq>>8)&0xff);
+    } else {
       immWrite(0x19,adpcmBChan[0].freq&0xff);
       immWrite(0x1a,(adpcmBChan[0].freq>>8)&0xff);
-      hardResetElapsed+=2;
+    }
+    hardResetElapsed+=2;
 
-      if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
-        immWrite(0x10,0x01); // reset
+    if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+      // TODO: is the OPN type check needed?
+      if (chipModel==OPN_YM2610 || adpcmBChan[0].keyOff) {
+        immWrite((chipModel==OPN_YM2608)?0x100:0x10,0x01); // reset
         hardResetElapsed++;
-        if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
-          if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
-            DivSample* s=parent->getSample(adpcmBChan[0].sample);
-            immWrite(0x10,(s->isLoopable())?0x90:0x80); // start/repeat
-            hardResetElapsed++;
-          }
-        }
-        adpcmBChan[0].keyOn=false;
-        adpcmBChan[0].keyOff=false;
       }
-      adpcmBChan[0].freqChanged=false;
+      if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
+        if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+          DivSample* s=parent->getSample(adpcmBChan[0].sample);
+          if (chipModel==OPN_YM2608) {
+            immWrite(0x100,(s->isLoopable())?0xb0:0xa0); // start/repeat
+          } else {
+            immWrite(0x10,(s->isLoopable())?0x90:0x80); // start/repeat
+          }
+          hardResetElapsed++;
+        }
+      }
+      adpcmBChan[0].keyOn=false;
+      adpcmBChan[0].keyOff=false;
     }
+    adpcmBChan[0].freqChanged=false;
+  }
 
-    if (writeADPCMAOff) {
-      immWrite(0x100,0x80|writeADPCMAOff);
-      hardResetElapsed++;
-      writeADPCMAOff=0;
-    }
+  // ADPCM-A/RSS key on/off
+  if (writeADPCMAOff) {
+    immWrite((chipModel==OPN_YM2608)?0x10:0x100,0x80|writeADPCMAOff);
+    hardResetElapsed++;
+    writeADPCMAOff=0;
+  }
 
-    if (writeADPCMAOn) {
-      immWrite(0x100,writeADPCMAOn);
-      hardResetElapsed++;
-      writeADPCMAOn=0;
-    }
+  if (writeADPCMAOn) {
+    immWrite((chipModel==OPN_YM2608)?0x10:0x100,writeADPCMAOn);
+    hardResetElapsed++;
+    writeADPCMAOn=0;
   }
 
   // hard reset handling
@@ -814,7 +705,7 @@ void DivPlatformOPN::tick(bool sysTick) {
       if (opChan[i].rawFreq) {
         opChan[i].freq=(opChan[i].baseFreq+opChan[i].pitch2)&0x3fff;
       } else if (parent->song.compatFlags.linearPitch) {
-        opChan[i].freq=parent->calcFreq(opChan[i].baseFreq,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2,chipClock,CHIP_FREQBASE,11,sharedExtBlock?chan[extChanOffs].state.block:opChan[i].block);
+        opChan[i].freq=parent->calcFreq(opChan[i].baseFreq,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2,chipClock,CHIP_FREQBASE,11,sharedExtBlock?chan[2].state.block:opChan[i].block);
       } else {
         int fNum=parent->calcFreq(opChan[i].baseFreq&0x7ff,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2);
         int block=(opChan[i].baseFreq&0xf800)>>11;
@@ -892,8 +783,8 @@ void DivPlatformOPN::tick(bool sysTick) {
       for (int i=0; i<4; i++) {
         if (opChan[i].keyOn && opChan[i].hardReset) {
           // restore SL/RR
-          unsigned short baseAddr=chanOffs[extChanOffs]|opOffs[i];
-          DivInstrumentFM::Operator& op=chan[extChanOffs].state.op[i];
+          unsigned short baseAddr=chanOffs[2]|opOffs[i];
+          DivInstrumentFM::Operator& op=chan[2].state.op[i];
           immWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
           opChan[i].keyOn=false;
         }
@@ -1024,29 +915,6 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
         }
         break;
       }
-      if (c.chan==csmChan) {
-        int destFreq=chan[c.chan].calcBaseFreq(c.value2);
-        bool return2=false;
-        if (destFreq>chan[c.chan].baseFreq) {
-          chan[c.chan].baseFreq+=c.value;
-          if (chan[c.chan].baseFreq>=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        } else {
-          chan[c.chan].baseFreq-=c.value;
-          if (chan[c.chan].baseFreq<=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        }
-        chan[c.chan].freqChanged=true;
-        if (return2) {
-          chan[c.chan].inPorta=false;
-          return 2;
-        }
-        break;
-      }
       if (c.chan>=5 && chan[c.chan].dacMode) {
         int destFreq=parent->calcBaseFreq(1,1,c.value2+chan[c.chan].sampleNoteDelta,false);
         bool return2=false;
@@ -1093,9 +961,7 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
       if (dumpWrites && !isMuted[c.chan]) addWrite(0xffff0005,chan[c.chan].dacPos);
       break;
     case DIV_CMD_LEGATO: {
-      if (c.chan==csmChan) {
-        chan[c.chan].baseFreq=chan[c.chan].calcBaseFreq(c.value);
-      } else if (c.chan>=5 && chan[c.chan].dacMode) {
+      if (c.chan>=5 && chan[c.chan].dacMode) {
         chan[c.chan].baseFreq=parent->calcBaseFreq(1,1,c.value+chan[c.chan].sampleNoteDelta,false);
       } else {
         if (chan[c.chan].insChanged) {
@@ -1834,7 +1700,7 @@ int DivPlatformOPN::dispatchFMDAC(DivCommand c) {
       break;
     }
     case DIV_CMD_NOTE_OFF:
-      if (c.chan>=5 && c.chan<csmChan) {
+      if (c.chan>=5) {
         chan[c.chan].dacSample=-1;
         if (dumpWrites && !isMuted[c.chan]) addWrite(0xffff0002,0);
         if (parent->song.compatFlags.brokenDACMode) {
@@ -2660,6 +2526,33 @@ int DivPlatformOPN::getRegisterPoolSize() {
   return (chipModel==OPN_YM2203)?256:512;
 }
 
+DivDispatchOscBuffer* DivPlatformOPN::getOscBuffer(int ch) {
+  switch (chTypes[ch]) {
+    case OPN_CH_FM:
+    case OPN_CH_FM_DAC:
+      return oscBuf[chSubIndexes[ch]];
+      break;
+    case OPN_CH_EXTCH:
+      if (chSubIndexes[ch]>0) return NULL;
+      return oscBuf[2];
+      break;
+    case OPN_CH_PSG:
+      return oscBufSSG[chSubIndexes[ch]];
+      break;
+    case OPN_CH_ADPCM_A:
+      return oscBufA[chSubIndexes[ch]];
+      break;
+    case OPN_CH_ADPCM_B:
+      return oscBufB[chSubIndexes[ch]];
+      break;
+    case OPN_CH_CSM:
+      return NULL;
+      break;
+  }
+
+  return NULL;
+}
+
 void DivPlatformOPN::softReset() {
   if (chipModel!=OPN_YM2612) {
     // reset AY
@@ -3077,10 +2970,35 @@ void DivPlatformOPN::notifyPitchTable(int sample) {
   ay->notifyPitchTable(sample);
 }
 
+void DivPlatformOPN::setOscRates(unsigned int r) {
+  for (int i=0; i<10; i++) {
+    oscBuf[i]->setRate(r);
+  }
+  for (int i=0; i<3; i++) {
+    oscBufSSG[i]->setRate(r);
+  }
+  for (int i=0; i<6; i++) {
+    oscBufA[i]->setRate(r);
+  }
+  oscBufB[0]->setRate(r);
+}
+
 int DivPlatformOPN::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
   ayFlags.set("chipType",1);
   parent=p;
   dacSamplePitchTable.init(parent);
+
+  // allocate chan osc
+  for (int i=0; i<10; i++) {
+    oscBuf[i]=new DivDispatchOscBuffer;
+  }
+  for (int i=0; i<3; i++) {
+    oscBufSSG[i]=new DivDispatchOscBuffer;
+  }
+  for (int i=0; i<6; i++) {
+    oscBufA[i]=new DivDispatchOscBuffer;
+  }
+  oscBufB[0]=new DivDispatchOscBuffer;
 
   // set mute status
   for (int i=0; i<10; i++) {
@@ -3107,4 +3025,15 @@ void DivPlatformOPN::quit() {
   ay->quit();
   delete ay;
   dacSamplePitchTable.destroy<OPNChannel>(chan,10);
+
+  for (int i=0; i<10; i++) {
+    delete oscBuf[i];
+  }
+  for (int i=0; i<3; i++) {
+    delete oscBufSSG[i];
+  }
+  for (int i=0; i<6; i++) {
+    delete oscBufA[i];
+  }
+  delete oscBufB[0];
 }

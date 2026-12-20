@@ -50,10 +50,8 @@ class DivPlatformYM2203: public DivPlatformOPN {
     void acquire_lle(short** buf, size_t len);
 
   public:
-    unsigned char isCSM;
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
     void reset();
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
@@ -73,8 +71,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
         DivPlatformOPN::OPN_YM2203,
         chDef,
         4720270.0, 36, 16, true
-      ),
-      isCSM(0) {}
+      ) {}
     ~DivPlatformYM2203();
 };
 #endif

@@ -320,9 +320,7 @@ void DivPlatformYM2610B::acquire_combo(short** buf, size_t len) {
     adpcmAChan[i]=aae->debug_channel(i);
   }
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->begin(len);
-  }
+  OPN_OSCBUF_BEGIN_ALL(len);
 
   for (size_t h=0; h<len; h++) {
     // AY -> OPN
@@ -408,25 +406,23 @@ void DivPlatformYM2610B::acquire_combo(short** buf, size_t len) {
     buf[1][h]=os[1];
 
 
-    for (int i=0; i<(psgChanOffs-isCSM); i++) {
+    for (int i=0; i<6; i++) {
       oscBuf[i]->putSample(h,CLAMP(fm_nuked.ch_out[i]<<1,-32768,32767));
     }
 
     ssge->get_last_out(ssgOut);
-    for (int i=psgChanOffs; i<adpcmAChanOffs; i++) {
-      oscBuf[i]->putSample(h,ssgOut.data[i-psgChanOffs]<<1);
+    for (int i=0; i<3; i++) {
+      oscBufSSG[i]->putSample(h,ssgOut.data[i]<<1);
     }
 
-    for (int i=adpcmAChanOffs; i<adpcmBChanOffs; i++) {
-      oscBuf[i]->putSample(h,(adpcmAChan[i-adpcmAChanOffs]->get_last_out(0)+adpcmAChan[i-adpcmAChanOffs]->get_last_out(1))>>1);
+    for (int i=0; i<6; i++) {
+      oscBufA[i]->putSample(h,(adpcmAChan[i]->get_last_out(0)+adpcmAChan[i]->get_last_out(1))>>1);
     }
 
-    oscBuf[adpcmBChanOffs]->putSample(h,(abe->get_last_out(0)+abe->get_last_out(1))>>1);
+    oscBufB[0]->putSample(h,(abe->get_last_out(0)+abe->get_last_out(1))>>1);
   }
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->end(len);
-  }
+  OPN_OSCBUF_END_ALL(len);
 }
 
 void DivPlatformYM2610B::acquire_ymfm(short** buf, size_t len) {
@@ -446,9 +442,7 @@ void DivPlatformYM2610B::acquire_ymfm(short** buf, size_t len) {
     adpcmAChan[i]=aae->debug_channel(i);
   }
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->begin(len);
-  }
+  OPN_OSCBUF_BEGIN_ALL(len);
 
   for (size_t h=0; h<len; h++) {
     // AY -> OPN
@@ -495,26 +489,24 @@ void DivPlatformYM2610B::acquire_ymfm(short** buf, size_t len) {
     buf[1][h]=os[1];
 
 
-    for (int i=0; i<(psgChanOffs-isCSM); i++) {
+    for (int i=0; i<6; i++) {
       int out=(fmChan[i]->debug_output(0)+fmChan[i]->debug_output(1))<<1;
       oscBuf[i]->putSample(h,CLAMP(out,-32768,32767));
     }
 
     ssge->get_last_out(ssgOut);
-    for (int i=psgChanOffs; i<adpcmAChanOffs; i++) {
-      oscBuf[i]->putSample(h,ssgOut.data[i-psgChanOffs]<<1);
+    for (int i=0; i<3; i++) {
+      oscBufSSG[i]->putSample(h,ssgOut.data[i]<<1);
     }
 
-    for (int i=adpcmAChanOffs; i<adpcmBChanOffs; i++) {
-      oscBuf[i]->putSample(h,(adpcmAChan[i-adpcmAChanOffs]->get_last_out(0)+adpcmAChan[i-adpcmAChanOffs]->get_last_out(1))>>1);
+    for (int i=0; i<6; i++) {
+      oscBufA[i]->putSample(h,(adpcmAChan[i]->get_last_out(0)+adpcmAChan[i]->get_last_out(1))>>1);
     }
 
-    oscBuf[adpcmBChanOffs]->putSample(h,(abe->get_last_out(0)+abe->get_last_out(1))>>1);
+    oscBufB[0]->putSample(h,(abe->get_last_out(0)+abe->get_last_out(1))>>1);
   }
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->end(len);
-  }
+  OPN_OSCBUF_END_ALL(len);
 }
 
 static const unsigned char subCycleMap[6]={
@@ -526,9 +518,7 @@ void DivPlatformYM2610B::acquire_lle(short** buf, size_t len) {
 
   fm_lle.input.ym2610b=1;
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->begin(len);
-  }
+  OPN_OSCBUF_BEGIN_ALL(len);
 
   for (size_t h=0; h<len; h++) {
     bool have0=false;
@@ -695,21 +685,22 @@ void DivPlatformYM2610B::acquire_lle(short** buf, size_t len) {
     }
     // SSG
     for (int i=0; i<3; i++) {
-      oscBuf[i+6]->putSample(h,fm_lle.o_analog_ch[i]*32767);
+      oscBufSSG[i]->putSample(h,fm_lle.o_analog_ch[i]*32767);
     }
     // RSS
     for (int i=0; i<6; i++) {
       if (rssOut[i]<-32768) rssOut[i]=-32768;
       if (rssOut[i]>32767) rssOut[i]=32767;
-      if (isMuted[adpcmAChanOffs+i]) {
-        oscBuf[9+i]->putSample(h,0);
+      if (isAMuted[i]) {
+        oscBufA[i]->putSample(h,0);
       } else {
-        oscBuf[9+i]->putSample(h,rssOut[i]);
+        oscBufA[i]->putSample(h,rssOut[i]);
       }
-      oscBuf[9+i]->putSample(h,rssOut[i]);
+      // TODO: remove?
+      oscBufA[i]->putSample(h,rssOut[i]);
     }
     // ADPCM
-    oscBuf[15]->putSample(h,fm_lle.ac_ad_output);
+    oscBufB[0]->putSample(h,fm_lle.ac_ad_output);
 
     // DAC
     int accm1=(short)dacOut[1];
@@ -727,13 +718,7 @@ void DivPlatformYM2610B::acquire_lle(short** buf, size_t len) {
     buf[1][h]=outR;
   }
 
-  for (int i=0; i<17; i++) {
-    oscBuf[i]->end(len);
-  }
-}
-
-DivDispatchOscBuffer* DivPlatformYM2610B::getOscBuffer(int ch) {
-  return oscBuf[ch];
+  OPN_OSCBUF_END_ALL(len);
 }
 
 int DivPlatformYM2610B::getOutputCount() {
@@ -748,20 +733,7 @@ void DivPlatformYM2610B::setSkipRegisterWrites(bool value) {
 int DivPlatformYM2610B::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
   DivPlatformYM2610Base::init(p, channels, sugRate, flags);
   reset();
-  return 17;
-}
-
-void DivPlatformYM2610B::setCSM(bool isCSM) {
-  this->isCSM=isCSM?1:0;
-  psgChanOffs=6+isCSM; // doing this hurts me...
-  adpcmAChanOffs=9+isCSM;
-  adpcmBChanOffs=15+isCSM;
-  chanNum=16+isCSM;
-  if (isCSM) {
-    csmChan=6;
-  } else {
-    csmChan=16;
-  }
+  return chanNum;
 }
 
 void DivPlatformYM2610B::quit() {

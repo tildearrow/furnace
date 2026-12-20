@@ -686,10 +686,6 @@ DivSamplePos DivPlatformGenesis::getSamplePos(int ch) {
   );
 }
 
-DivDispatchOscBuffer* DivPlatformGenesis::getOscBuffer(int ch) {
-  return oscBuf[ch];
-}
-
 float DivPlatformGenesis::getPostAmp() {
   return 2.0f;
 }
@@ -844,9 +840,7 @@ void DivPlatformGenesis::setFlags(const DivConfig& flags) {
   } else {
     rate=chipClock/36;
   }
-  for (int i=0; i<10; i++) {
-    oscBuf[i]->setRate(rate);
-  }
+  setOscRates(rate);
 
   notifyPitchTable();
 }
@@ -857,9 +851,6 @@ int DivPlatformGenesis::init(DivEngine* p, int channels, int sugRate, const DivC
   chipType=0;
   skipRegisterWrites=false;
   flushFirst=false;
-  for (int i=0; i<10; i++) {
-    oscBuf[i]=new DivDispatchOscBuffer;
-  }
   fm_ymfm=NULL;
   setFlags(flags);
 
@@ -873,9 +864,6 @@ int DivPlatformGenesis::init(DivEngine* p, int channels, int sugRate, const DivC
 }
 
 void DivPlatformGenesis::quit() {
-  for (int i=0; i<10; i++) {
-    delete oscBuf[i];
-  }
   if (fm_ymfm!=NULL) delete fm_ymfm;
   DivPlatformOPN::quit();
 }

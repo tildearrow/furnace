@@ -21,7 +21,6 @@
 #include "imgui.h"
 #include "../engine/platform/fmsharedbase.h"
 #include "../engine/platform/genesis.h"
-#include "../engine/platform/genesisext.h"
 #include "../engine/platform/sms.h"
 #include "../engine/platform/gb.h"
 #include "../engine/platform/pce.h"
@@ -30,13 +29,9 @@
 #include "../engine/platform/arcade.h"
 #include "../engine/platform/segapcm.h"
 #include "../engine/platform/ym2203.h"
-#include "../engine/platform/ym2203ext.h"
 #include "../engine/platform/ym2608.h"
-#include "../engine/platform/ym2608ext.h"
 #include "../engine/platform/ym2610.h"
-#include "../engine/platform/ym2610ext.h"
 #include "../engine/platform/ym2610b.h"
-#include "../engine/platform/ym2610bext.h"
 #include "../engine/platform/ay.h"
 #include "../engine/platform/ay8930.h"
 #include "../engine/platform/tia.h"
@@ -73,10 +68,6 @@
   ImGui::Text("- fmFreqBase: %.f",ch->fmFreqBase); \
   ImGui::Text("- fmDivBase: %d",ch->fmDivBase); \
   ImGui::Text("- ayDiv: %d",ch->ayDiv); \
-  ImGui::Text("- extChanOffs: %d",ch->extChanOffs); \
-  ImGui::Text("- psgChanOffs: %d",ch->psgChanOffs); \
-  ImGui::Text("- adpcmAChanOffs: %d",ch->adpcmAChanOffs); \
-  ImGui::Text("- adpcmBChanOffs: %d",ch->adpcmBChanOffs); \
 
 #define COMMON_CHIP_DEBUG_BOOL \
   ImGui::TextColored(ch->skipRegisterWrites?colorOn:colorOff,">> SkipRegisterWrites"); \

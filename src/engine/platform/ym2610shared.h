@@ -71,21 +71,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     DivMemoryComposition memCompoA;
     DivMemoryComposition memCompoB;
 
-    double NOTE_OPNB(int ch, int note) {
-      if (ch>=adpcmBChanOffs) { // ADPCM
-        chan[ch].rawFreq=note&DIV_NOTE_RAW_FLAG;
-        if (chan[ch].rawFreq) {
-          return note&(~DIV_NOTE_RAW_FLAG);
-        }
-        return NOTE_ADPCMB(note);
-      } else if (ch>=psgChanOffs) { // PSG
-        // not used.
-        //return NOTE_PERIODIC(note);
-      }
-      // FM
-      return NOTE_FNUM_BLOCK(note,11,chan[ch].state.block);
-    }
-
   public:
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
       ay->fillStream(stream,sRate,len);
@@ -161,10 +146,10 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     }
 
     int getSampleGroup(int chan=0) {
-      if (chan>=adpcmBChanOffs) { // ADPCM-B
+      if (chTypes[chan]==OPN_CH_ADPCM_B) { // ADPCM-B
         return 2;
       }
-      if (chan>=adpcmAChanOffs) { // ADPCM-A
+      if (chTypes[chan]==OPN_CH_ADPCM_A) { // ADPCM-A
         return 1;
       }
       return 0;
@@ -299,9 +284,7 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
         rate=fm->sample_rate(chipClock);
       }
       tfxRate=rate*4;
-      for (int i=0; i<17; i++) {
-        oscBuf[i]->setRate(rate);
-      }
+      setOscRates(rate);
 
       ay->setExtClockDiv(chipClock,32);
       ay->setFlags(ayFlags);
@@ -313,9 +296,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       DivPlatformOPN::init(p,channels,sugRate,flags);
       dumpWrites=false;
       skipRegisterWrites=false;
-      for (int i=0; i<17; i++) {
-        oscBuf[i]=new DivDispatchOscBuffer;
-      }
       adpcmAMem=new unsigned char[getSampleMemCapacity(0)];
       adpcmAMemLen=0;
       adpcmBMem=new unsigned char[getSampleMemCapacity(1)];
@@ -329,9 +309,6 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     }
 
     void quit() {
-      for (int i=0; i<17; i++) {
-        delete oscBuf[i];
-      }
       delete[] adpcmAMem;
       delete[] adpcmBMem;
       DivPlatformOPN::quit();

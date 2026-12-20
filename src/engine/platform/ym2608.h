@@ -66,10 +66,8 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void acquire_lle(short** buf, size_t len);
 
   public:
-    unsigned char isCSM;
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
     void reset();
     int getOutputCount();
     void setSkipRegisterWrites(bool val);
@@ -82,7 +80,6 @@ class DivPlatformYM2608: public DivPlatformOPN {
     void renderSamples(int chipID);
     void setFlags(const DivConfig& flags);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
-    void setCSM(bool isCSM);
     void quit();
     DivPlatformYM2608(const std::initializer_list<OPNChannelDef>& chDef={
       {OPN_CH_FM,      0},

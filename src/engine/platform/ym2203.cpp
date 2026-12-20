@@ -169,8 +169,9 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
   thread_local int os;
   thread_local short ignored[2];
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -240,15 +241,13 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
     
     for (int i=0; i<3; i++) {
       oscBuf[i]->putSample(h,CLAMP(fm_nuked.ch_out[i]<<1,-32768,32767));
-    }
-
-    for (int i=(3+isCSM); i<(6+isCSM); i++) {
-      oscBuf[i]->putSample(h,fmout.data[i-(2+isCSM)]<<1);
+      oscBufSSG[i]->putSample(h,fmout.data[i+1]<<1);
     }
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
@@ -262,8 +261,9 @@ void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
     fmChan[i]=fme->debug_channel(i);
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -307,15 +307,13 @@ void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
     for (int i=0; i<3; i++) {
       int out=(fmChan[i]->debug_output(0)+fmChan[i]->debug_output(1))<<1;
       oscBuf[i]->putSample(h,CLAMP(out,-32768,32767));
-    }
-
-    for (int i=(3+isCSM); i<(6+isCSM); i++) {
-      oscBuf[i]->putSample(h,fmout.data[i-(2+isCSM)]<<1);
+      oscBufSSG[i]->putSample(h,fmout.data[i+1]<<1);
     }
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
@@ -326,8 +324,9 @@ static const unsigned char subCycleMap[6]={
 void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
   thread_local int fmOut[6];
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -486,7 +485,7 @@ void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
     }
     // SSG
     for (int i=0; i<3; i++) {
-      oscBuf[i+3]->putSample(h,fm_lle.o_analog_ch[i]*32767);
+      oscBufSSG[i]->putSample(h,fm_lle.o_analog_ch[i]*32767);
     }
 
     // DAC
@@ -500,17 +499,14 @@ void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
     buf[0][h]=outL;
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
 void DivPlatformYM2203::fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
   ay->fillStream(stream,sRate,len);
-}
-
-DivDispatchOscBuffer* DivPlatformYM2203::getOscBuffer(int ch) {
-  return oscBuf[ch];
 }
 
 void DivPlatformYM2203::reset() {
@@ -639,9 +635,7 @@ void DivPlatformYM2203::setFlags(const DivConfig& flags) {
       tfxRate=rate*2;
       break;
   }
-  for (int i=0; i<7; i++) {
-    oscBuf[i]->setRate(rate);
-  }
+  setOscRates(rate);
   immWrite(0x2d,0xff);
   immWrite(prescale,0xff);
   ay->setExtClockDiv(chipClock,ayDiv);
@@ -654,21 +648,15 @@ int DivPlatformYM2203::init(DivEngine* p, int channels, int sugRate, const DivCo
   DivPlatformOPN::init(p,channels,sugRate,flags);
   dumpWrites=false;
   skipRegisterWrites=false;
-  for (int i=0; i<7; i++) {
-    oscBuf[i]=new DivDispatchOscBuffer;
-  }
   fm=new ymfm::ym2203(iface);
   fm->set_fidelity(ymfm::OPN_FIDELITY_MIN);
   setFlags(flags);
 
   reset();
-  return 7;
+  return chanNum;
 }
 
 void DivPlatformYM2203::quit() {
-  for (int i=0; i<7; i++) {
-    delete oscBuf[i];
-  }
   delete fm;
   DivPlatformOPN::quit();
 }

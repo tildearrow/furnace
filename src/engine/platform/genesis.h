@@ -64,7 +64,6 @@ class DivPlatformGenesis: public DivPlatformOPN {
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
     DivSamplePos getSamplePos(int ch);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
     void reset();
     int getOutputCount();
     void setYMFM(unsigned char use);
