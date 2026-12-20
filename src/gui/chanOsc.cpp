@@ -918,8 +918,11 @@ void FurnaceGUI::drawChanOsc() {
                         } else if (!chanState->keyOn) {
                           text+="---";
                         } else {
-                          // no more conversion necessary after the note/octave unification :>
-                          text+=fmt::sprintf("%s",noteName(chanState->note));
+                          if (chanState->note&DIV_NOTE_RAW_FLAG) {
+                            text+=fmt::sprintf("$%X",chanState->note&(~DIV_NOTE_RAW_FLAG));
+                          } else {
+                            text+=fmt::sprintf("%s",noteName(chanState->note));
+                          }
                         }
                         break;
                       }
