@@ -1049,7 +1049,7 @@ int DivPlatformC64::init(DivEngine* p, int channels, int sugRate, const DivConfi
     } else if (sidCore==1) {
       sid_fp->setChipModel(reSIDfp::ChipModel::CSG8580);
     } else {
-      sid->set_chip_model(reSIDfp::CSG8580);
+      sid->set_chip_model(reSIDfp::MOS8580);
     }
   }
 
