@@ -30,9 +30,6 @@ extern "C" {
 #include "../../../extern/YM2608-LLE/fmopna_2610.h"
 }
 
-#define CHIP_FREQBASE fmFreqBase
-#define CHIP_DIVIDER fmDivBase
-
 class DivYM2610Interface: public DivOPNInterface {
   public:
     unsigned char* adpcmAMem;

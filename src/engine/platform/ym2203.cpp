@@ -22,9 +22,6 @@
 #include "../engine.h"
 #include <string.h>
 
-#define CHIP_FREQBASE fmFreqBase
-#define CHIP_DIVIDER fmDivBase
-
 const char* regCheatSheetYM2203[]={
   // SSG
   "SSG_FreqL_A",     "000",

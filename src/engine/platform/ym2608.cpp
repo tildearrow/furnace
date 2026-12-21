@@ -22,9 +22,6 @@
 #include "../../ta-log.h"
 #include <string.h>
 
-#define CHIP_FREQBASE fmFreqBase
-#define CHIP_DIVIDER fmDivBase
-
 const char* regCheatSheetYM2608[]={
   // SSG
   "SSG_FreqL_A",     "000",
@@ -935,15 +932,6 @@ void DivPlatformYM2608::quit() {
   delete fm;
   delete[] adpcmBMem;
   DivPlatformOPN::quit();
-}
-
-// initialization of important arrays
-DivPlatformYM2608::DivPlatformYM2608(const std::initializer_list<OPNChannelDef>& chDef):
-  DivPlatformOPN(
-    DivPlatformOPN::OPN_YM2608,
-    chDef,
-    9437184.0, 72, 32, false, true
-  ) {
 }
 
 DivPlatformYM2608::~DivPlatformYM2608() {

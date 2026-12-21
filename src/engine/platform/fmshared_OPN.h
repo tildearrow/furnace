@@ -285,7 +285,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannelType chTypes[20];
     signed char chSubIndexes[20];
 
-    int chanNum;
+    int maxFMChan, chanNum;
 
     double fmFreqBase;
     unsigned int fmDivBase;
@@ -315,8 +315,10 @@ class DivPlatformOPN: public DivPlatformFMBase {
     double NOTE_ADPCMB(int note);
     double NOTE_ADPCMB2(int note);
 
-    DivPlatformOPN(OPNChipType model, const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool mono=false, bool rss=false):
+    DivPlatformOPN(OPNChipType model, const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32):
       DivPlatformFMBase(),
+      maxFMChan(0),
+      chanNum(0),
       fmFreqBase(f),
       fmDivBase(d),
       ayDiv(a),
@@ -345,6 +347,12 @@ class DivPlatformOPN: public DivPlatformFMBase {
       for (const OPNChannelDef& i: chDef) {
         chTypes[index]=i.type;
         switch (chTypes[index]) {
+          case OPN_CH_FM:
+          case OPN_CH_FM_DAC:
+            if (i.subIndex>maxFMChan) {
+              maxFMChan=i.subIndex;
+            }
+            break;
           case OPN_CH_EXTCH:
             extSys=true;
             break;
@@ -369,6 +377,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     int dispatchCSM(DivCommand c);
 
     void muteChannelFM(int ch, bool mute);
+    bool isReallyMuted(int ch);
 
     void setOscRates(unsigned int r);
 

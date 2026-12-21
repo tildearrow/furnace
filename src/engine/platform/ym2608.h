@@ -98,7 +98,12 @@ class DivPlatformYM2608: public DivPlatformOPN {
       {OPN_CH_ADPCM_A, 4},
       {OPN_CH_ADPCM_A, 5},
       {OPN_CH_ADPCM_B, 0}
-    });
+    }):
+      DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2608,
+        chDef,
+        9437184.0, 72, 32
+      ) {}
     ~DivPlatformYM2608();
 };
 #endif

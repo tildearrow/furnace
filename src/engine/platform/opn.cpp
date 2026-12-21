@@ -17,22 +17,29 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
+// opn.cpp: implementation of DivPlatformOPN.
+// handles OPN family chips (except emulation).
+
 #include "fmshared_OPN.h"
 #include "../engine.h"
 
+// these must be set because we still use legacy calcBaseFreq/calcFreq.
+// fmFreqBase and fmDivBase may change due to YM2203/YM2608's prescaler feature.
 #define CHIP_FREQBASE fmFreqBase
 #define CHIP_DIVIDER fmDivBase
 
-#define IS_REALLY_MUTED(x) isMuted[x]
-
+// calculate base freq for ADPCM-B channel.
 double DivPlatformOPN::NOTE_ADPCMB(int note) {
+  // check whether sample is in range
   if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+    // calculate frequency base and compute base frequency
     double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
     return parent->calcBaseFreq((double)chipClock/144,off,note,false);
   }
   return 0;
 }
 
+// same as NOTE_ADPCMB, but also detects and works with raw notes.
 double DivPlatformOPN::NOTE_ADPCMB2(int note) {
   adpcmBChan[0].rawFreq=note&DIV_NOTE_RAW_FLAG;
   if (adpcmBChan[0].rawFreq) {
@@ -41,26 +48,32 @@ double DivPlatformOPN::NOTE_ADPCMB2(int note) {
   return NOTE_ADPCMB(note);
 }
 
+// register addresses for ExtCh operator frequencies
 static int opChanOffsL[4]={
   0xa9, 0xaa, 0xa8, 0xa2
 };
 
+// high byte of the above
 static int opChanOffsH[4]={
   0xad, 0xae, 0xac, 0xa6
 };
 
-
+// run a tick.
 void DivPlatformOPN::tick(bool sysTick) {
+  // keep track of elapsed cycles before a hard reset.
+  // each write adds one to this counter, which determines how long we have to wait after key off.
   int hardResetElapsed=0;
   bool mustHardReset=false;
 
   ///
-  /// - PSG -
+  /// - SSG -
   ///
   // TODO: this happens early on YM2203, and after ADPCM-B on all other chips. why?
   if (chipModel!=OPN_YM2612) {
+    // run the DivPlatformAY and collect its writes
     ay->tick(sysTick);
     ay->flushWrites();
+    // send writes to the queue
     for (DivRegWrite& i: ay->getRegisterWrites()) {
       if (i.addr>15) continue;
       immWrite(i.addr&15,i.val);
@@ -68,8 +81,8 @@ void DivPlatformOPN::tick(bool sysTick) {
     ay->getRegisterWrites().clear();
   }
   
-
   // YM2612 DAC interrupt simulation
+  // enable interrupt on each tick
   if (sysTick) {
     interruptSim=interruptSimCycles;
   }
@@ -77,9 +90,13 @@ void DivPlatformOPN::tick(bool sysTick) {
   ///
   /// - ExtCh (pre) -
   ///
+  // CHIP COMPAT: disable macros on ExtCh
+  // - this is because Furnace did not support macros in ExtCh until 0.6 or so.
   if (extMode && !noExtMacros) for (int i=0; i<4; i++) {
+    // run macros and check for phase reset macro
     opChan[i].std.next();
 
+    // we do this early to have our operator write mask ahead of time
     if (opChan[i].std.phaseReset.had) {
       if (opChan[i].std.phaseReset.val==1 && opChan[i].active) {
         opChan[i].keyOn=true;
@@ -87,34 +104,49 @@ void DivPlatformOPN::tick(bool sysTick) {
     }
   }
 
+  // ExtCh write mask
   if (extMode) {
+    // now prepare the write mask
     bool writeSomething=false;
     unsigned char writeMask=2;
+    // once per operator
     for (int i=0; i<4; i++) {
       writeMask|=(unsigned char)(opChan[i].mask && opChan[i].active)<<(4+i);
+      // both key on and off set the mask.
+      // key off must precede a key on.
       if (opChan[i].keyOn || opChan[i].keyOff) {
         writeSomething=true;
         writeMask&=~(1<<(4+i));
         opChan[i].keyOff=false;
       }
+      // if hard reset is enabled, set release to fastest
+      // the envelope shall be fully reset after ~2ms from key off
       if (opChan[i].hardReset && opChan[i].keyOn) {
         mustHardReset=true;
         unsigned short baseAddr=chanOffs[2]|opOffs[i];
         immWrite(baseAddr+ADDR_SL_RR,0x0f);
+        // keep track of each immWrite() to ensure consistent wait time
         hardResetElapsed++;
       }
     }
+    // if we have a mask
     if (writeSomething) {
-      if (csmChanActual[0].active) { // CSM
+      // invert the mask if CSM is enabled
+      // why? because CSM only triggers when key is off (and that's not so intuitive)
+      if (csmChanActual[0].active) {
         writeMask^=0xf0;
       }
+      // write our key off
       immWrite(0x28,writeMask);
     }
   }
 
+  // process all ExtCh macros
   if (extMode && !noExtMacros) for (int i=0; i<4; i++) {
+    // volume macro
     if (opChan[i].std.vol.had) {
       opChan[i].outVol=VOL_SCALE_LOG_BROKEN(opChan[i].vol,MIN(127,opChan[i].std.vol.val),127);
+      // write operator volume
       unsigned short baseAddr=chanOffs[2]|opOffs[orderedOps[i]];
       DivInstrumentFM::Operator& op=chan[2].state.op[orderedOps[i]];
       if (isOpMuted[i]) {
@@ -124,6 +156,7 @@ void DivPlatformOPN::tick(bool sysTick) {
       }
     }
 
+    // arp macro
     if (NEW_ARP_STRAT) {
       opChan[i].handleArp();
     } else if (opChan[i].std.arp.had && !opChan[i].rawFreq) {
@@ -133,6 +166,7 @@ void DivPlatformOPN::tick(bool sysTick) {
       opChan[i].freqChanged=true;
     }
 
+    // pitch macro
     if (opChan[i].std.pitch.had) {
       if (opChan[i].std.pitch.mode) {
         opChan[i].pitch2+=opChan[i].std.pitch.val;
@@ -143,10 +177,16 @@ void DivPlatformOPN::tick(bool sysTick) {
       opChan[i].freqChanged=true;
     }
 
-    // channel macros
+    // the following macros affect the entire channel.
+    // algorithm macro
     if (opChan[i].std.alg.had) {
+      // write to channel 3 state
       chan[2].state.alg=opChan[i].std.alg.val;
       rWrite(chanOffs[2]+ADDR_FB_ALG,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
+
+      // COMPAT FLAG: wack FM algorithm macro
+      // before 0.5.5, the alg macro wouldn't update the TL of all operators.
+      // since volume also affects TL, we need to update every op.
       if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
         unsigned short baseAddr=chanOffs[2]|opOffs[j];
         DivInstrumentFM::Operator& op=chan[2].state.op[j];
@@ -157,87 +197,123 @@ void DivPlatformOPN::tick(bool sysTick) {
         }
       }
     }
+
+    // CHIP COMPAT: feedback set by any operator
+    // - when enabled, any op channel may set feedback.
+    // - otherwise, only operator 1 is able to change feedback.
     if (i==0 || fbAllOps) {
+      // feedback macro
       if (opChan[i].std.fb.had) {
+        // write to channel 3 state
         chan[2].state.fb=opChan[i].std.fb.val;
         rWrite(chanOffs[2]+ADDR_FB_ALG,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
       }
     }
 
+    // these are LFO-related macros. YM2203 didn't have LFO.
     if (chipModel!=OPN_YM2203) {
+      // FMS macro
       if (opChan[i].std.fms.had) {
+        // write to channel 3 state
         chan[2].state.fms=opChan[i].std.fms.val;
         rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
+
+      // AMS macro
       if (opChan[i].std.ams.had) {
+        // write to channel 3 state
         chan[2].state.ams=opChan[i].std.ams.val;
         rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
+
+      // LFO speed macro (global)
       if (opChan[i].std.ex3.had) {
         lfoValue=(opChan[i].std.ex3.val>7)?0:(8|(opChan[i].std.ex3.val&7));
         rWrite(0x22,lfoValue);
       }
 
+      // panning macro
       if (opChan[i].std.panL.had) {
         opChan[i].pan=opChan[i].std.panL.val&3;
+
+        // COMPAT FLAG: ExtCh channel status shared among operators
+        // - each op channel keeps track of its own panning state.
+        // - however, panning is a channel-wide register.
+        // - when enabled, the state is synchronized across operators to prevent spurious bugs when unmuting channels/forcing instrument.
+        // - this flag is inverted in the GUI.
         if (parent->song.compatFlags.sharedExtStat) {
+          // synchronize panning across all ops
           for (int j=0; j<4; j++) {
             if (i==j) continue;
             opChan[j].pan=opChan[i].pan;
           }
         }
+        // write panning
         rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[i].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
       }
     }
 
-    // param macros
+    // these are operator parameter macros.
     unsigned short baseAddr=chanOffs[2]|opOffs[orderedOps[i]];
     DivInstrumentFM::Operator& op=chan[2].state.op[orderedOps[i]];
     DivMacroInt::IntOp& m=opChan[i].std.op[orderedOps[i]];
+
+    // AM macro
     if (m.am.had) {
       op.am=m.am.val;
       rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
     }
+    // AR macro
     if (m.ar.had) {
       op.ar=m.ar.val;
       rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
     }
+    // DR macro
     if (m.dr.had) {
       op.dr=m.dr.val;
       rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
     }
+    // MULT macro
     if (m.mult.had) {
       op.mult=m.mult.val;
       rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
     }
+    // RR macro
     if (m.rr.had) {
       op.rr=m.rr.val;
       rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
     }
+    // SL macro
     if (m.sl.had) {
       op.sl=m.sl.val;
       rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
     }
+    // TL macro
     if (m.tl.had) {
       op.tl=m.tl.val;
+      // update channel volume
       if (isOpMuted[i]) {
         rWrite(baseAddr+ADDR_TL,127);
       } else {
         rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[i].outVol&0x7f,127));
       }
     }
+    // RS macro
     if (m.rs.had) {
       op.rs=m.rs.val;
       rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
     }
+    // DT macro
     if (m.dt.had) {
       op.dt=m.dt.val;
       rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
     }
+    // D2R macro
     if (m.d2r.had) {
       op.d2r=m.d2r.val;
       rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
     }
+    // SSG-EG macro
     if (m.ssg.had) {
       op.ssgEnv=m.ssg.val;
       rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
@@ -249,21 +325,35 @@ void DivPlatformOPN::tick(bool sysTick) {
   ///
   // we run 7 channels (one for DualPCM)
   for (int i=0; i<7; i++) {
+    // skip processing if we're in ExtCh mode
     if (i==2 && extMode) continue;
+
+    // run macros
     chan[i].std.next();
 
+    // process macros
+    // volume macro
     if (chan[i].std.vol.had) {
       int inVol=chan[i].std.vol.val;
+      // in sample mode we move the volume macro up by 63 units, since Generic Sample volume macro range is 0-64.
       if (chan[i].dacMode && inVol>0) {
         inVol+=63;
       }
+      // set output volume
       chan[i].outVol=VOL_SCALE_LOG_BROKEN(chan[i].vol,MIN(127,inVol),127);
+      // update operator TL (only on valid channels)
       if (i<6) for (int j=0; j<4; j++) {
         unsigned short baseAddr=chanOffs[i]|opOffs[j];
         DivInstrumentFM::Operator& op=chan[i].state.op[j];
+        // if muted, set TL to lowest
         if (isMuted[i] || !op.enable) {
           rWrite(baseAddr+ADDR_TL,127);
         } else {
+          // KVS is "key velocity sensitivity".
+          // in Furnace it is a single off/on/auto value which controls how will an operator react to volume changes:
+          // - if set to ON, op TL is always scaled with volume.
+          // - if set to OFF, op TL is not scaled.
+          // - if set to AUTO (default), op TL is scaled only if it is a carrier.
           if (KVS(i,j)) {
             rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
           } else {
@@ -273,7 +363,10 @@ void DivPlatformOPN::tick(bool sysTick) {
       }
     }
 
+    // arp macro
+    // sample mode uses a different logic for frequency calculation...
     if (i>=5 && chan[i].dacMode) {
+      // sample mode
       if (NEW_ARP_STRAT) {
         chan[i].handleArp();
       } else if (chan[i].std.arp.had && !chan[i].rawFreq) {
@@ -283,6 +376,7 @@ void DivPlatformOPN::tick(bool sysTick) {
         chan[i].freqChanged=true;
       }
     } else {
+      // FM mode
       if (NEW_ARP_STRAT) {
         chan[i].handleArp();
       } else if (chan[i].std.arp.had && !chan[i].rawFreq) {
@@ -293,7 +387,10 @@ void DivPlatformOPN::tick(bool sysTick) {
       }
     }
 
+    // panning macro (not on YM2203 which is mono)
     if (chipModel!=OPN_YM2203) {
+      // channels after FM channel 6 are virtual and used for software PCM modes
+      // we limit the max channel to 6
       if (i>=5 && chan[i].dacMode) {
         if (chan[i].std.panL.had) {
           chan[5].pan&=1;
@@ -304,18 +401,20 @@ void DivPlatformOPN::tick(bool sysTick) {
           chan[5].pan|=chan[i].std.panR.val?1:0;
         }
         if (chan[i].std.panL.had || chan[i].std.panR.had) {
-          rWrite(chanOffs[5]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[5].pan<<6))|(chan[5].state.fms&7)|((chan[5].state.ams&3)<<4));
+          rWrite(chanOffs[5]+ADDR_LRAF,(isReallyMuted(i)?0:(chan[5].pan<<6))|(chan[5].state.fms&7)|((chan[5].state.ams&3)<<4));
         }
       } else {
         if (chan[i].std.panL.had) {
           chan[i].pan=chan[i].std.panL.val&3;
+          // I don't know why is this comparison here. it seems to always be true.
           if (i<6) {
-            rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+            rWrite(chanOffs[i]+ADDR_LRAF,(isReallyMuted(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
           }
         }
       }
     }
 
+    // pitch macro
     if (chan[i].std.pitch.had) {
       if (chan[i].std.pitch.mode) {
         chan[i].pitch2+=chan[i].std.pitch.val;
@@ -326,29 +425,43 @@ void DivPlatformOPN::tick(bool sysTick) {
       chan[i].freqChanged=true;
     }
 
+    // phase reset macro (sample)
     if (i>=5 && chan[i].std.phaseReset.had) {
       if (chan[i].std.phaseReset.val==1 && chan[i].dacMode) {
+        // retrigger the sample
         chan[i].dacPos=0;
       }
     }
 
+    // stop here if we're in a software PCM channel. the rest of macros are FM-only.
     if (i>=6) continue;
 
+    // phase reset macro (FM)
     if (chan[i].std.phaseReset.had) {
       if (chan[i].std.phaseReset.val==1 && chan[i].active) {
+        // key on resets phase
         chan[i].keyOn=true;
       }
     }
 
+    // algorithm macro
     if (chan[i].std.alg.had) {
       chan[i].state.alg=chan[i].std.alg.val;
       rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
+      // COMPAT FLAG: wack FM algorithm macro
+      // before 0.5.5, the alg macro wouldn't update the TL of all operators.
+      // since volume also affects TL, we need to update every op.
       if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
         unsigned short baseAddr=chanOffs[i]|opOffs[j];
         DivInstrumentFM::Operator& op=chan[i].state.op[j];
         if (isMuted[i] || !op.enable) {
           rWrite(baseAddr+ADDR_TL,127);
         } else {
+          // KVS is "key velocity sensitivity".
+          // in Furnace it is a single off/on/auto value which controls how will an operator react to volume changes:
+          // - if set to ON, op TL is always scaled with volume.
+          // - if set to OFF, op TL is not scaled.
+          // - if set to AUTO (default), op TL is scaled only if it is a carrier.
           if (KVS(i,j)) {
             rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
           } else {
@@ -357,63 +470,87 @@ void DivPlatformOPN::tick(bool sysTick) {
         }
       }
     }
+
+    // feedback macro
     if (chan[i].std.fb.had) {
       chan[i].state.fb=chan[i].std.fb.val;
       rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
     }
 
+    // LFO-related macros
+    // YM2203 lacks LFO so we ignore these there
     if (chipModel!=OPN_YM2203) {
+      // FMS macro
       if (chan[i].std.fms.had) {
         chan[i].state.fms=chan[i].std.fms.val;
-        rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+        rWrite(chanOffs[i]+ADDR_LRAF,(isReallyMuted(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
       }
+      // AMS macro
       if (chan[i].std.ams.had) {
         chan[i].state.ams=chan[i].std.ams.val;
-        rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+        rWrite(chanOffs[i]+ADDR_LRAF,(isReallyMuted(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
       }
+      // LFO speed
       if (chan[i].std.ex3.had) {
         lfoValue=(chan[i].std.ex3.val>7)?0:(8|(chan[i].std.ex3.val&7));
         rWrite(0x22,lfoValue);
       }
     }
 
+    // operator mask macro
     if (chan[i].std.ex4.had && chan[i].active) {
       chan[i].opMask=chan[i].std.ex4.val&15;
+      // schedule a write to the key on register since the op mask changed
       chan[i].opMaskChanged=true;
     }
+
+    // these are operator macros.
     for (int j=0; j<4; j++) {
       unsigned short baseAddr=chanOffs[i]|opOffs[j];
       DivInstrumentFM::Operator& op=chan[i].state.op[j];
       DivMacroInt::IntOp& m=chan[i].std.op[j];
+
+      // AM macro
       if (m.am.had) {
         op.am=m.am.val;
         rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
       }
+      // AR macro
       if (m.ar.had) {
         op.ar=m.ar.val;
         rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
       }
+      // DR macro
       if (m.dr.had) {
         op.dr=m.dr.val;
         rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
       }
+      // MULT macro
       if (m.mult.had) {
         op.mult=m.mult.val;
         rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
       }
+      // RR macro
       if (m.rr.had) {
         op.rr=m.rr.val;
         rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
       }
+      // SL macro
       if (m.sl.had) {
         op.sl=m.sl.val;
         rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
       }
+      // TL macro
       if (m.tl.had) {
         op.tl=m.tl.val;
         if (isMuted[i] || !op.enable) {
           rWrite(baseAddr+ADDR_TL,127);
         } else {
+          // KVS is "key velocity sensitivity".
+          // in Furnace it is a single off/on/auto value which controls how will an operator react to volume changes:
+          // - if set to ON, op TL is always scaled with volume.
+          // - if set to OFF, op TL is not scaled.
+          // - if set to AUTO (default), op TL is scaled only if it is a carrier.
           if (KVS(i,j)) {
             rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
           } else {
@@ -421,18 +558,22 @@ void DivPlatformOPN::tick(bool sysTick) {
           }
         }
       }
+      // RS macro
       if (m.rs.had) {
         op.rs=m.rs.val;
         rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
       }
+      // DT macro
       if (m.dt.had) {
         op.dt=m.dt.val;
         rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
       }
+      // D2R macro
       if (m.d2r.had) {
         op.d2r=m.d2r.val;
         rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
       }
+      // SSG macro
       if (m.ssg.had) {
         op.ssgEnv=m.ssg.val;
         rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
@@ -441,24 +582,38 @@ void DivPlatformOPN::tick(bool sysTick) {
   }
 
   // flush pending writes
+  // caching writes eliminates duplicate writes to parameter registers.
   // TODO: we flush starting from 16 on non-OPN2 chips. why?
   for (int i=0; i<((chipModel==OPN_YM2203)?256:512); i++) {
     if (pendingWrites[i]!=oldWrites[i]) {
+      // YM2612 special case...
+      // COMPAT FLAG: disable DAC when sample ends
+      // if we are enabling DAC mode, and the compat flag is off, we must key off to stop the sample.
       if (chipModel==OPN_YM2612 && i==0x2b && pendingWrites[i]!=0 && !parent->song.compatFlags.brokenDACMode) {
         if (chan[5].keyOn) chan[5].keyOn=false;
         chan[5].keyOff=true;
       }
+
+      // issue a write
       immWrite(i,pendingWrites[i]&0xff);
       oldWrites[i]=pendingWrites[i];
     }
   }
 
+  // write pending key off and hard reset
   for (int i=0; i<6; i++) {
+    // ignore the ExtCh channel if we're in ExtCh mode
     if (i==2 && extMode) continue;
+
+    // key off must precede a key on.
     if (chan[i].keyOn || chan[i].keyOff) {
+      // write key off
       immWrite(0x28,0x00|konOffs[i]);
+      // process hard reset
       if (chan[i].hardReset && chan[i].keyOn) {
         mustHardReset=true;
+        // if hard reset is enabled, set release to fastest
+        // the envelope shall be fully reset after ~2ms from key off
         for (int j=0; j<4; j++) {
           unsigned short baseAddr=chanOffs[i]|opOffs[j];
           immWrite(baseAddr+ADDR_SL_RR,0x0f);
@@ -469,17 +624,27 @@ void DivPlatformOPN::tick(bool sysTick) {
     }
   }
 
+  // handle frequency changes and key on
   for (int i=0; i<7; i++) {
+    // skip ExtCh if enabled
     if (i==2 && extMode) continue;
+
     if (chan[i].freqChanged) {
+      // in raw frequency mode we pass the base freq and add the pitch
+      // TODO: wait! there is a typo!
+      // pitch should be pitch2, right?!
       if (chan[i].rawFreq) {
         chan[i].freq=(chan[i].baseFreq+chan[i].pitch)&0x3fff;
       } else if (parent->song.compatFlags.linearPitch) {
+        // linear pitch. use calcFreq.
         chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,chipClock,CHIP_FREQBASE,11,chan[i].state.block);
       } else {
+        // the situation gets a bit complicated in non-linear pitch...
         int fNum=parent->calcFreq(chan[i].baseFreq&0x7ff,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,chipClock,CHIP_FREQBASE,11);
+        // take the block from the base frequency
         int block=(chan[i].baseFreq&0xf800)>>11;
         if (fNum<0) fNum=0;
+        // increase the block if the frequency is too high (and shift freq)
         if (fNum>2047) {
           while (block<7) {
             fNum>>=1;
@@ -487,17 +652,24 @@ void DivPlatformOPN::tick(bool sysTick) {
           }
           if (fNum>2047) fNum=2047;
         }
+        // re-compose our frequency
         chan[i].freq=(block<<11)|fNum;
       }
+      // clamp frequency in normal freq mode
       if (!chan[i].rawFreq) {
         if (chan[i].freq>0x3fff) chan[i].freq=0x3fff;
       }
+
+      // write frequency (FM channels only)
       if (i<6) {
         immWrite(chanOffs[i]+ADDR_FREQH,chan[i].freq>>8);
         immWrite(chanOffs[i]+ADDR_FREQ,chan[i].freq&0xff);
-         hardResetElapsed+=2;
+        hardResetElapsed+=2;
       }
+
+      // handle sample mode
       if (chan[i].dacMode) {
+        // calculate frequency multiplier
         double off=1.0;
         if (chan[i].dacSample>=0 && chan[i].dacSample<parent->song.sampleLen) {
           DivSample* s=parent->getSample(chan[i].dacSample);
@@ -507,20 +679,31 @@ void DivPlatformOPN::tick(bool sysTick) {
             off=(double)s->centerRate/parent->getCenterRate();
           }
         }
+
+        // raw frequency mode? just copy the frequency
         if (chan[i].rawFreq) {
           chan[i].freq=chan[i].baseFreq;
           chan[i].dacRate=chan[i].freq;
         } else {
+          // otherwise we calculate and then multiply by the offset
+          // TODO: we can use DivPitchTable for this.
           chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,1,1);
           chan[i].dacRate=chan[i].freq*off;
         }
+        // clamp the DAC rate
         if (chan[i].dacRate<1) chan[i].dacRate=1;
+        // this is a special write which is interpreted by VGM export.
+        // it will set the DAC stream rate.
         if (dumpWrites && !isMuted[i]) addWrite(0xffff0001,chan[i].dacRate);
       }
       chan[i].freqChanged=false;
     }
+
+    // write key on and acknowledge op mask changes (FM only)
+    // skip channels with hard reset enabled (we still gotta wait)
     if ((chan[i].keyOn || chan[i].opMaskChanged) && !chan[i].hardReset) {
       if (i<6) {
+        // write key on
         immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
         hardResetElapsed++;
       }
@@ -534,10 +717,14 @@ void DivPlatformOPN::tick(bool sysTick) {
   ///
   // ADPCM-A/RSS
   for (int i=0; i<6; i++) {
+    // run macros
     adpcmAChan[i].std.next();
+
+    // volume macro
     if (adpcmAChan[i].std.vol.had) {
       adpcmAChan[i].outVol=(adpcmAChan[i].vol*MIN(adpcmAChan[i].macroVolMul,adpcmAChan[i].std.vol.val))/adpcmAChan[i].macroVolMul;
     }
+    // ADPCM-A volume macro
     if (adpcmAChan[i].std.duty.had) {
       if (globalADPCMAVolume!=(adpcmAChan[i].std.duty.val&0x3f)) {
         globalADPCMAVolume=adpcmAChan[i].std.duty.val&0x3f;
@@ -545,24 +732,33 @@ void DivPlatformOPN::tick(bool sysTick) {
         hardResetElapsed++;
       }
     }
+    // panning macro
     if (adpcmAChan[i].std.panL.had) {
       adpcmAChan[i].pan=adpcmAChan[i].std.panL.val&3;
     }
+    // phase reset macro
     if (adpcmAChan[i].std.phaseReset.had) {
       if ((adpcmAChan[i].std.phaseReset.val==1) && adpcmAChan[i].active) {
+        // retrigger the channel
         adpcmAChan[i].keyOn=true;
       }
     }
+
+    // volume and panning share a register. we update it if either macro has a new value.
     if (!isAMuted[i] && (adpcmAChan[i].std.vol.had || adpcmAChan[i].std.panL.had)) {
       immWrite(((chipModel==OPN_YM2608)?0x18:0x108)+i,isAMuted[i]?0:((adpcmAChan[i].pan<<6)|adpcmAChan[i].outVol));
       hardResetElapsed++;
     }
 
+    // prepare our key-offs and key-ons
+    // this register is very slow so we must plan our writes now
     if (adpcmAChan[i].keyOff) {
       writeADPCMAOff|=(1<<i);
       adpcmAChan[i].keyOff=false;
     }
     if (adpcmAChan[i].keyOn) {
+      // don't key on if the sample is out of range
+      // don't worry about RSS
       if (chipModel==OPN_YM2608 || (adpcmAChan[i].sample>=0 && adpcmAChan[i].sample<parent->song.sampleLen)) {
         writeADPCMAOn|=(1<<i);
       }
@@ -573,12 +769,14 @@ void DivPlatformOPN::tick(bool sysTick) {
   // ADPCM-B
   adpcmBChan[0].std.next();
 
+  // volume macro
   if (adpcmBChan[0].std.vol.had) {
     adpcmBChan[0].outVol=(adpcmBChan[0].vol*MIN(adpcmBChan[0].macroVolMul,adpcmBChan[0].std.vol.val))/adpcmBChan[0].macroVolMul;
     immWrite((chipModel==OPN_YM2608)?0x10b:0x1b,adpcmBChan[0].outVol);
     hardResetElapsed++;
   }
 
+  // arp macro
   if (NEW_ARP_STRAT) {
     adpcmBChan[0].handleArp();
   } else if (adpcmBChan[0].std.arp.had && !adpcmBChan[0].rawFreq) {
@@ -588,6 +786,7 @@ void DivPlatformOPN::tick(bool sysTick) {
     adpcmBChan[0].freqChanged=true;
   }
 
+  // pitch macro
   if (adpcmBChan[0].std.pitch.had) {
     if (adpcmBChan[0].std.pitch.mode) {
       adpcmBChan[0].pitch2+=adpcmBChan[0].std.pitch.val;
@@ -598,11 +797,15 @@ void DivPlatformOPN::tick(bool sysTick) {
     adpcmBChan[0].freqChanged=true;
   }
 
+  // panning macro
   if (adpcmBChan[0].std.panL.had) {
+    // compare against current panning and prevent duplicate writes
     if (adpcmBChan[0].pan!=(adpcmBChan[0].std.panL.val&3)) {
       adpcmBChan[0].pan=adpcmBChan[0].std.panL.val&3;
+      // write panning
       if (!isBMuted[0]) {
         if (chipModel==OPN_YM2608) {
+          // the pan register also doubles as a memory configuration register in YM2608
           immWrite(0x101,(isBMuted[0]?0:(adpcmBChan[0].pan<<6))|memConfig);
         } else {
           immWrite(0x11,(isBMuted[0]?0:(adpcmBChan[0].pan<<6)));
@@ -611,23 +814,34 @@ void DivPlatformOPN::tick(bool sysTick) {
       }
     }
   }
+
+  // phase reset macro
   if (adpcmBChan[0].std.phaseReset.had) {
     if ((adpcmBChan[0].std.phaseReset.val==1) && adpcmBChan[0].active) {
+      // retrigger the channel
       adpcmBChan[0].keyOn=true;
     }
   }
 
+  // handle frequency changes and key on/off
   if (adpcmBChan[0].freqChanged || adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
+    // pass base freq in raw freq mode
     if (adpcmBChan[0].rawFreq) {
       adpcmBChan[0].freq=adpcmBChan[0].baseFreq;
     } else if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
+      // calculate freq multiplier and compute frequency
+      // TODO: again, this could benefit from DivPitchTable...
       double off=65535.0*(double)(parent->getSample(adpcmBChan[0].sample)->centerRate)/parent->getCenterRate();
       adpcmBChan[0].freq=parent->calcFreq(adpcmBChan[0].baseFreq,adpcmBChan[0].pitch,adpcmBChan[0].fixedArp?adpcmBChan[0].baseNoteOverride:adpcmBChan[0].arpOff,adpcmBChan[0].fixedArp,false,4,adpcmBChan[0].pitch2,(double)chipClock/144,off);
     } else {
+      // special case: out of range sample
+      // set the frequency to zero in that case
       adpcmBChan[0].freq=0;
     }
+    // clamp frequency
     if (adpcmBChan[0].freq<0) adpcmBChan[0].freq=0;
     if (adpcmBChan[0].freq>65535) adpcmBChan[0].freq=65535;
+    // write the frequency
     if (chipModel==OPN_YM2608) {
       immWrite(0x109,adpcmBChan[0].freq&0xff);
       immWrite(0x10a,(adpcmBChan[0].freq>>8)&0xff);
@@ -637,15 +851,21 @@ void DivPlatformOPN::tick(bool sysTick) {
     }
     hardResetElapsed+=2;
 
+    // handle key on/off
     if (adpcmBChan[0].keyOn || adpcmBChan[0].keyOff) {
       // TODO: is the OPN type check needed?
+      // yes, it is. for some reason we already pull this reset in 2608 when handling the NOTE_ON command. why?
       if (chipModel==OPN_YM2610 || adpcmBChan[0].keyOff) {
         immWrite((chipModel==OPN_YM2608)?0x100:0x10,0x01); // reset
         hardResetElapsed++;
       }
+
+      // handle key on
       if (adpcmBChan[0].active && adpcmBChan[0].keyOn && !adpcmBChan[0].keyOff) {
+        // only if the sample is valid
         if (adpcmBChan[0].sample>=0 && adpcmBChan[0].sample<parent->song.sampleLen) {
           DivSample* s=parent->getSample(adpcmBChan[0].sample);
+          // trigger key on
           if (chipModel==OPN_YM2608) {
             immWrite(0x100,(s->isLoopable())?0xb0:0xa0); // start/repeat
           } else {
@@ -661,12 +881,15 @@ void DivPlatformOPN::tick(bool sysTick) {
   }
 
   // ADPCM-A/RSS key on/off
+  // each write takes a whopping 576 cycles
+  // fortunately we can toggle all channels at once, which is why we cache our key-ons/offs...
   if (writeADPCMAOff) {
     immWrite((chipModel==OPN_YM2608)?0x10:0x100,0x80|writeADPCMAOff);
     hardResetElapsed++;
     writeADPCMAOff=0;
   }
 
+  // now write key on
   if (writeADPCMAOn) {
     immWrite((chipModel==OPN_YM2608)?0x10:0x100,writeADPCMAOn);
     hardResetElapsed++;
@@ -675,10 +898,18 @@ void DivPlatformOPN::tick(bool sysTick) {
 
   // hard reset handling
   if (mustHardReset) {
+    // this special write is used to add a delay
+    // it should be about 2 milliseconds
     immWrite(0xfffffffe,hardResetCycles-hardResetElapsed);
+
+    // process key on for hard reset channels
     for (int i=0; i<7; i++) {
+      // skip ExtCh if ext mode is on
       if (i==2 && extMode) continue;
+
+      // do key on and/or acknowledge op mask changes
       if ((chan[i].keyOn || chan[i].opMaskChanged) && chan[i].hardReset) {
+        // FM channels only
         if (i<6) {
           // restore SL/RR
           for (int j=0; j<4; j++) {
@@ -686,6 +917,7 @@ void DivPlatformOPN::tick(bool sysTick) {
             DivInstrumentFM::Operator& op=chan[i].state.op[j];
             immWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
           }
+          // now write key on
           immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
         }
         chan[i].opMaskChanged=false;
@@ -700,16 +932,24 @@ void DivPlatformOPN::tick(bool sysTick) {
   bool writeNoteOn=false;
   unsigned char writeMask=2;
   unsigned char hardResetMask=0;
+
+  // process op channels' frequency changes, key on and off
   if (extMode) for (int i=0; i<4; i++) {
+    // frequency changes
     if (opChan[i].freqChanged) {
+      // in raw frequency mode we pass the base freq and add the pitch macro
       if (opChan[i].rawFreq) {
         opChan[i].freq=(opChan[i].baseFreq+opChan[i].pitch2)&0x3fff;
       } else if (parent->song.compatFlags.linearPitch) {
+        // linear pitch. use calcFreq.
         opChan[i].freq=parent->calcFreq(opChan[i].baseFreq,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2,chipClock,CHIP_FREQBASE,11,sharedExtBlock?chan[2].state.block:opChan[i].block);
       } else {
+        // the situation gets a bit complicated in non-linear pitch...
         int fNum=parent->calcFreq(opChan[i].baseFreq&0x7ff,opChan[i].pitch,opChan[i].fixedArp?opChan[i].baseNoteOverride:opChan[i].arpOff,opChan[i].fixedArp,false,2,opChan[i].pitch2);
+        // take the block from the base frequency
         int block=(opChan[i].baseFreq&0xf800)>>11;
         if (fNum<0) fNum=0;
+        // increase the block if the frequency is too high (and shift freq)
         if (fNum>2047) {
           while (block<7) {
             fNum>>=1;
@@ -717,16 +957,21 @@ void DivPlatformOPN::tick(bool sysTick) {
           }
           if (fNum>2047) fNum=2047;
         }
+        // re-compose our frequency
         opChan[i].freq=(block<<11)|fNum;
       }
-      // TODO: i think there was a typo here. I just fixed it.
+      // clamp frequency in normal freq mode
       if (!opChan[i].rawFreq) {
         if (opChan[i].freq>0x3fff) opChan[i].freq=0x3fff;
       }
+
+      // write frequency
       immWrite(opChanOffsH[i],opChan[i].freq>>8);
       immWrite(opChanOffsL[i],opChan[i].freq&0xff);
       opChan[i].freqChanged=false;
     }
+
+    // compose the key on write mask
     writeMask|=(unsigned char)(opChan[i].mask && opChan[i].active)<<(4+i);
     if (opChan[i].keyOn) {
       writeNoteOn=true;
@@ -736,6 +981,8 @@ void DivPlatformOPN::tick(bool sysTick) {
           hardResetMask|=1<<(4+i);
         }
       }
+      // preserve key on flag if hard reset is on
+      // we'll handle it in the hard reset code
       if (!opChan[i].hardReset) {
         opChan[i].keyOn=false;
       }
@@ -746,22 +993,33 @@ void DivPlatformOPN::tick(bool sysTick) {
   /// - CSM -
   ///
   if (extMode) {
+    // TODO: CSM macros...
+
+    // handle frequency changes
     if (csmChanActual[0].freqChanged) {
+      // "written frequency"
       int wf=0;
+      // calculate frequency
       csmChanActual[0].freq=csmChanActual[0].calcFreq();
       if (csmChanActual[0].rawFreq) {
+        // in raw freq mode, copy raw freq
         wf=csmChanActual[0].freq&0x3ff;
       } else {
+        // otherwise clamp
         if (csmChanActual[0].freq<1) csmChanActual[0].freq=1;
         if (csmChanActual[0].freq>1024) csmChanActual[0].freq=1024;
+        // frequency is inverted. 0 is highest period and 1023 is the lowest (highest freq).
         wf=0x400-csmChanActual[0].freq;
       }
+      // write frequency (timer A period)
       immWrite(0x24,wf>>2);
       immWrite(0x25,wf&3);
       csmChanActual[0].freqChanged=false;
     }
 
+    // handle key on/off
     if (csmChanActual[0].keyOff || csmChanActual[0].keyOn) {
+      // we must rewrite our key on state to deal with CSM's unintuitive behavior of triggering on inactive ops
       writeNoteOn=true;
       for (int i=0; i<4; i++) {
         writeMask|=opChan[i].active<<(4+i);
@@ -769,17 +1027,25 @@ void DivPlatformOPN::tick(bool sysTick) {
     }
   }
 
+  // write ExtCh key on
   if (writeNoteOn) {
-    if (csmChanActual[0].active) { // CSM
+      // invert the mask if CSM is enabled
+      // why? because CSM only triggers when key is off (and that's not so intuitive)
+    if (csmChanActual[0].active) {
       writeMask^=0xf0;
     }
+    // write key on, but mask out hard-reset ops
     writeMask^=hardResetMask;
     immWrite(0x28,writeMask);
     writeMask^=hardResetMask;
 
     // hard reset handling
     if (mustHardReset) {
+      // this special write is a delay...
       immWrite(0xfffffffe,hardResetCycles-hardResetElapsed);
+
+      // for each hard reset operator with a pending key-on
+      // (see? that's why we didn't clear key on before)
       for (int i=0; i<4; i++) {
         if (opChan[i].keyOn && opChan[i].hardReset) {
           // restore SL/RR
@@ -789,22 +1055,27 @@ void DivPlatformOPN::tick(bool sysTick) {
           opChan[i].keyOn=false;
         }
       }
+      // finish writing actual key on
       immWrite(0x28,writeMask);
     }
   }
 
+  // CSM key on/off handling
   if (extMode) {
     if (csmChanActual[0].keyOn) {
+      // engage CSM mode
       immWrite(0x27,0x81);
       csmChanActual[0].keyOn=false;
     }
     if (csmChanActual[0].keyOff) {
+      // return to normal ExtCh mode
       immWrite(0x27,0x40);
       csmChanActual[0].keyOff=false;
     }
   }
 }
 
+// process a command for an FM channel.
 int DivPlatformOPN::dispatchFM(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -882,7 +1153,7 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
       } else {
         chan[c.chan].pan=(c.value2>0)|((c.value>0)<<1);
       }
-      rWrite(chanOffs[c.chan]+ADDR_LRAF,(IS_REALLY_MUTED(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
+      rWrite(chanOffs[c.chan]+ADDR_LRAF,(isReallyMuted(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_PITCH: {
@@ -1019,14 +1290,14 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
       if (chipModel==OPN_YM2203) break;
       if (c.chan>=6) break;
       chan[c.chan].state.fms=c.value&7;
-      rWrite(chanOffs[c.chan]+ADDR_LRAF,(IS_REALLY_MUTED(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
+      rWrite(chanOffs[c.chan]+ADDR_LRAF,(isReallyMuted(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_FM_AMS: {
       if (chipModel==OPN_YM2203) break;
       if (c.chan>=6) break;
       chan[c.chan].state.ams=c.value&3;
-      rWrite(chanOffs[c.chan]+ADDR_LRAF,(IS_REALLY_MUTED(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
+      rWrite(chanOffs[c.chan]+ADDR_LRAF,(isReallyMuted(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_FM_MULT: {
@@ -1256,6 +1527,7 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
   return 1;
 }
 
+// process a command for an FM operator channel (ExtCh).
 int DivPlatformOPN::dispatchOp(DivCommand c) {
   int ch=c.chan;
   int ordch=orderedOps[ch];
@@ -1628,11 +1900,13 @@ int DivPlatformOPN::dispatchOp(DivCommand c) {
   return 1;
 }
 
+// process a command for an SSG channel.
 int DivPlatformOPN::dispatchSSG(DivCommand c) {
   // pass command to DivPlatformAY
   return ay->dispatch(c);
 }
 
+// process a command for a sample or sample-capable channel (including YM2612 channel 6).
 int DivPlatformOPN::dispatchFMDAC(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -1803,8 +2077,7 @@ int DivPlatformOPN::dispatchFMDAC(DivCommand c) {
   return 1;
 }
 
-// TODO:
-// - RSS should behave differently
+// process a command for an ADPCM-A/RSS channel.
 int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -1954,7 +2227,7 @@ int DivPlatformOPN::dispatchADPCMA(DivCommand c) {
   return 1;
 }
 
-// TODO: everything.
+// process a command for an ADPCM-B channel.
 int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -2130,6 +2403,7 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
   return 1;
 }
 
+// process a command for a CSM channel.
 int DivPlatformOPN::dispatchCSM(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
@@ -2240,9 +2514,12 @@ int DivPlatformOPN::dispatchCSM(DivCommand c) {
   return 1;
 }
 
+// process an incoming command.
 int DivPlatformOPN::dispatch(DivCommand c) {
   int ch=c.chan;
+  // remap the target channel to the sub-index of that channel type
   c.chan=chSubIndexes[ch];
+  // pass command handling to each channel type's respective function
   switch (chTypes[ch]) {
     case OPN_CH_FM:
       return dispatchFM(c);
@@ -2269,9 +2546,12 @@ int DivPlatformOPN::dispatch(DivCommand c) {
   return 0;
 }
 
+// update all parameters on an FM channel.
 void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
   if (chan[ch].insChanged) {
+    // copy instrument parameters to the channel state
     chan[ch].state=ins->fm;
+    // copy the operator mask (the order is somewhat different so we have to do it here)
     chan[ch].opMask=
       (chan[ch].state.op[0].enable?1:0)|
       (chan[ch].state.op[2].enable?2:0)|
@@ -2279,12 +2559,19 @@ void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
       (chan[ch].state.op[3].enable?8:0);
   }
   
+  // update operator parameters
   for (int i=0; i<4; i++) {
     unsigned short baseAddr=chanOffs[ch]|opOffs[i];
     DivInstrumentFM::Operator& op=chan[ch].state.op[i];
+    // update TL
     if (isMuted[ch] || !op.enable) {
       rWrite(baseAddr+ADDR_TL,127);
     } else {
+      // KVS is "key velocity sensitivity".
+      // in Furnace it is a single off/on/auto value which controls how will an operator react to volume changes:
+      // - if set to ON, op TL is always scaled with volume.
+      // - if set to OFF, op TL is not scaled.
+      // - if set to AUTO (default), op TL is scaled only if it is a carrier.
       if (KVS(ch,i)) {
         if (!chan[ch].active || chan[ch].insChanged) {
           rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
@@ -2295,7 +2582,9 @@ void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
         }
       }
     }
+
     if (chan[ch].insChanged) {
+      // write new parameters
       rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
       rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
       rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
@@ -2304,121 +2593,148 @@ void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
       rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
     }
   }
+
+  // update channel parameters
   if (chan[ch].insChanged) {
     rWrite(chanOffs[ch]+ADDR_FB_ALG,(chan[ch].state.alg&7)|(chan[ch].state.fb<<3));
+    // panning and LFO params not supported on YM2203
     if (chipModel!=OPN_YM2203) {
-      rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+      rWrite(chanOffs[ch]+ADDR_LRAF,(isReallyMuted(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
     }
   }
 }
 
+// update all parameters on an ExtCh operator.
 void DivPlatformOPN::commitStateExt(int ch, DivInstrument* ins) {
   int ordch=orderedOps[ch];
 
+  // these are channel parameters...
   if (opChan[ch].insChanged) {
     chan[2].state.alg=ins->fm.alg;
+    // CHIP COMPAT: feedback set by any operator
+    // - when enabled, any op channel may set feedback.
+    // - otherwise, only operator 1 is able to change feedback.
     if (ch==0 || fbAllOps) {
       chan[2].state.fb=ins->fm.fb;
     }
     chan[2].state.fms=ins->fm.fms;
     chan[2].state.ams=ins->fm.ams;
+
+    // block is an operator parameter though
     opChan[ch].block=ins->fm.block;
-    // for compatibility
+    // for compatibility, we copy the block to the channel state.
     chan[2].state.block=ins->fm.block;
+
+    // copy all operator parameters
     chan[2].state.op[ordch]=ins->fm.op[ordch];
   }
 
+  // update operator parameters
   unsigned short baseAddr=chanOffs[2]|opOffs[ordch];
   DivInstrumentFM::Operator& op=chan[2].state.op[ordch];
-  // TODO: how does this work?!
+
+  // TL (we don't do KVS here)
   if (isOpMuted[ch] || !op.enable) {
-    rWrite(baseAddr+0x40,127);
+    rWrite(baseAddr+ADDR_TL,127);
   } else {
     if (opChan[ch].insChanged) {
-      rWrite(baseAddr+0x40,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[ch].outVol&0x7f,127));
+      rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,opChan[ch].outVol&0x7f,127));
     }
   }
+
   if (opChan[ch].insChanged) {
-    rWrite(baseAddr+0x30,(op.mult&15)|(dtTable[op.dt&7]<<4));
-    rWrite(baseAddr+0x50,(op.ar&31)|(op.rs<<6));
-    rWrite(baseAddr+0x60,(op.dr&31)|(op.am<<7));
-    rWrite(baseAddr+0x70,op.d2r&31);
-    rWrite(baseAddr+0x80,(op.rr&15)|(op.sl<<4));
-    rWrite(baseAddr+0x90,op.ssgEnv&15);
+    // write parameters
+    rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
+    rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
+    rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
+    rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
+    rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
+    rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
+    // set the op channel's mask
     opChan[ch].mask=op.enable;
   }
-  if (opChan[ch].insChanged) { // TODO how does this work?
-    rWrite(chanOffs[2]+0xb0,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
+
+  // update channel parameters
+  if (opChan[ch].insChanged) {
+    rWrite(chanOffs[2]+ADDR_FB_ALG,(chan[2].state.alg&7)|(chan[2].state.fb<<3));
+    // panning and LFO params not supported on YM2203
     if (chipModel!=OPN_YM2203) {
-      rWrite(chanOffs[2]+0xb4,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
+      rWrite(chanOffs[2]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(opChan[ch].pan<<6))|(chan[2].state.fms&7)|((chan[2].state.ams&3)<<4));
     }
   }
 }
 
+// "combo" mode combines ymfm and a modified Nuked-OPN2 to bring accurate FM emulation to OPN/A/B.
+// TODO: this name is misleading. it actually sets the emulation core to use.
 void DivPlatformOPN::setCombo(unsigned char combo) {
   useCombo=combo;
 }
 
+// returns the max frequency/period value of a channel.
 unsigned int DivPlatformOPN::getMaxFreq(int ch) {
   switch (chTypes[ch]) {
     case OPN_CH_FM:
-    case OPN_CH_EXTCH:
+    case OPN_CH_EXTCH: // f-num/block
       return 0x3fff;
-    case OPN_CH_PSG:
+    case OPN_CH_PSG: // period
       return 0xfff;
-    case OPN_CH_ADPCM_A:
+    case OPN_CH_ADPCM_A: // no frequency setting
       return 0;
-    case OPN_CH_ADPCM_B:
+    case OPN_CH_ADPCM_B: // frequency
       return 0xffff;
-    case OPN_CH_FM_DAC:
+    case OPN_CH_FM_DAC: // frequency
       return 0x3ffff;
-    case OPN_CH_CSM:
+    case OPN_CH_CSM: // period
       return 0x3ff;
   }
   // fallback
   return 0xffff;
 }
 
+// map velocity to chip volume.
 int DivPlatformOPN::mapVelocity(int ch, float vel) {
   switch (chTypes[ch]) {
     case OPN_CH_FM:
     case OPN_CH_FM_DAC:
-    case OPN_CH_EXTCH:
+    case OPN_CH_EXTCH: // log - 0 to 127
       return DivPlatformFMBase::mapVelocity(ch,vel);
-    case OPN_CH_PSG:
+    case OPN_CH_PSG: // log - 0 to 15
       return round(15.0*pow(vel,0.33));
-    case OPN_CH_ADPCM_A:
+    case OPN_CH_ADPCM_A: // log - 0 to 31
       if (vel==0) return 0;
       if (vel>=1.0) return 31;
       return CLAMP(round(32.0-(56.0-log2(vel*127.0)*8.0)),0,31);
-    case OPN_CH_ADPCM_B:
+    case OPN_CH_ADPCM_B: // linear - 0 to 255
       return vel*255.0;
-    case OPN_CH_CSM:
+    case OPN_CH_CSM: // no volume
       return vel*127.0;
   }
+  // fallback
   return vel*127.0;
 }
 
+// map volume to velocity.
 float DivPlatformOPN::getGain(int ch, int vol) {
   if (vol==0) return 0;
 
   switch (chTypes[ch]) {
     case OPN_CH_FM:
     case OPN_CH_FM_DAC:
-    case OPN_CH_EXTCH:
+    case OPN_CH_EXTCH: // log
       return DivPlatformFMBase::getGain(ch,vol);
-    case OPN_CH_PSG:
+    case OPN_CH_PSG: // log
       return 1.0/pow(10.0,(float)(15-vol)*1.5/20.0);
-    case OPN_CH_ADPCM_A:
+    case OPN_CH_ADPCM_A: // log
       return 1.0/pow(10.0,(float)(31-vol)*0.75/20.0);
-    case OPN_CH_ADPCM_B:
+    case OPN_CH_ADPCM_B: // linear
       return (float)vol/255.0;
-    case OPN_CH_CSM:
+    case OPN_CH_CSM: // no volume control
       return 1.0;
   }
   return 1.0;
 }
 
+// return a SharedChannel with channel state.
 SharedChannel* DivPlatformOPN::getChanState(int ch) {
   switch (chTypes[ch]) {
     case OPN_CH_FM:
@@ -2429,6 +2745,7 @@ SharedChannel* DivPlatformOPN::getChanState(int ch) {
       return &opChan[chSubIndexes[ch]];
       break;
     case OPN_CH_PSG:
+      // pass call to DivPlatformAY
       return ay->getChanState(chSubIndexes[ch]);
       break;
     case OPN_CH_ADPCM_A:
@@ -2445,6 +2762,7 @@ SharedChannel* DivPlatformOPN::getChanState(int ch) {
   return NULL;
 }
 
+// get macro interpreter for a channel.
 DivMacroInt* DivPlatformOPN::getChanMacroInt(int ch) {
   switch (chTypes[ch]) {
     case OPN_CH_FM:
@@ -2463,7 +2781,7 @@ DivMacroInt* DivPlatformOPN::getChanMacroInt(int ch) {
     case OPN_CH_ADPCM_B:
       return &adpcmBChan[chSubIndexes[ch]].std;
       break;
-    case OPN_CH_CSM: // no panning
+    case OPN_CH_CSM:
       return &csmChanActual[chSubIndexes[ch]].std;
       break;
   }
@@ -2471,7 +2789,9 @@ DivMacroInt* DivPlatformOPN::getChanMacroInt(int ch) {
   return NULL;
 }
 
+// get panning...
 unsigned short DivPlatformOPN::getPan(int ch) {
+  // give up, YM2203!
   if (chipModel==OPN_YM2203) return 0;
 
   switch (chTypes[ch]) {
@@ -2539,6 +2859,7 @@ unsigned char* DivPlatformOPN::getRegisterPool() {
   return regPool;
 }
 
+// the YM2203 has one register page. all other OPN chips have two.
 int DivPlatformOPN::getRegisterPoolSize() {
   return (chipModel==OPN_YM2203)?256:512;
 }
@@ -2549,7 +2870,7 @@ DivDispatchOscBuffer* DivPlatformOPN::getOscBuffer(int ch) {
     case OPN_CH_FM_DAC:
       return oscBuf[chSubIndexes[ch]];
       break;
-    case OPN_CH_EXTCH:
+    case OPN_CH_EXTCH: // return the channel
       if (chSubIndexes[ch]>0) return NULL;
       return oscBuf[2];
       break;
@@ -2562,7 +2883,7 @@ DivDispatchOscBuffer* DivPlatformOPN::getOscBuffer(int ch) {
     case OPN_CH_ADPCM_B:
       return oscBufB[chSubIndexes[ch]];
       break;
-    case OPN_CH_CSM:
+    case OPN_CH_CSM: // CSM doesn't have chan osc
       return NULL;
       break;
   }
@@ -2570,6 +2891,7 @@ DivDispatchOscBuffer* DivPlatformOPN::getOscBuffer(int ch) {
   return NULL;
 }
 
+// issue register writes which comprise a soft reset.
 void DivPlatformOPN::softReset() {
   if (chipModel!=OPN_YM2612) {
     // reset AY
@@ -2754,7 +3076,7 @@ void DivPlatformOPN::forceIns() {
       if (i==2 && extMode) {
         rWrite(chanOffs[i]+ADDR_LRAF,(IS_EXTCH_MUTED?0:(lastExtChPan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
       } else {
-       rWrite(chanOffs[i]+ADDR_LRAF,(IS_REALLY_MUTED(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
+       rWrite(chanOffs[i]+ADDR_LRAF,(isReallyMuted(i)?0:(chan[i].pan<<6))|(chan[i].state.fms&7)|((chan[i].state.ams&3)<<4));
       }
     }
 
@@ -2852,6 +3174,18 @@ void DivPlatformOPN::forceIns() {
   flushFirst=true;
 }
 
+bool DivPlatformOPN::isReallyMuted(int ch) {
+  if (ch<5) return isMuted[ch];
+  bool mute=true;
+  for (int i=5; i<maxFMChan; i++) {
+    if (!isMuted[ch]) {
+      mute=false;
+      break;
+    }
+  }
+  return mute;
+}
+
 void DivPlatformOPN::muteChannelFM(int ch, bool mute) {
   isMuted[ch]=mute;
   if (ch<6) {
@@ -2873,7 +3207,7 @@ void DivPlatformOPN::muteChannelFM(int ch, bool mute) {
     ch=5;
   }
   if (chipModel!=OPN_YM2203) {
-    rWrite(chanOffs[ch]+ADDR_LRAF,(IS_REALLY_MUTED(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
+    rWrite(chanOffs[ch]+ADDR_LRAF,(isReallyMuted(ch)?0:(chan[ch].pan<<6))|(chan[ch].state.fms&7)|((chan[ch].state.ams&3)<<4));
   }
 }
 

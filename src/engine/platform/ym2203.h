@@ -70,7 +70,7 @@ class DivPlatformYM2203: public DivPlatformOPN {
       DivPlatformOPN(
         DivPlatformOPN::OPN_YM2203,
         chDef,
-        4720270.0, 36, 16, true
+        4720270.0, 36, 16
       ) {}
     ~DivPlatformYM2203();
 };
