@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2022 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2024 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004,2010 Dag Lem
  *
@@ -24,31 +24,57 @@
 #define FILTERMODELCONFIG_H
 
 #include <algorithm>
+#include <random>
 #include <cassert>
+#include <climits>
 
+#include "OpAmp.h"
 #include "Spline.h"
 
-#include "sidcxx11.h"
+#include "siddefs-fp.h"
 
 namespace reSIDfp
 {
 
 class FilterModelConfig
 {
-protected:
-    const double voice_voltage_range;
-    const double voice_DC_voltage;
+public:
+    // The highpass summer has 2 - 6 inputs (bandpass, lowpass, and 0 - 4 voices).
+    template<int i>
+    struct summer_offset
+    {
+        static constexpr int value = summer_offset<i - 1>::value + ((2 + i - 1) << 16);
+    };
 
+    // The mixer has 0 - 7 inputs (0 - 4 voices and 0 - 3 filter outputs).
+    template<int i>
+    struct mixer_offset
+    {
+        static constexpr int value = mixer_offset<i - 1>::value + ((i - 1) << 16);
+    };
+
+protected:
+    static inline uint16_t to_uint16(double x)
+    {
+        return static_cast<uint16_t>(x);
+    }
+
+protected:
     /// Capacitor value.
     const double C;
 
     /// Transistor parameters.
     //@{
-    const double Vdd;
+    /// Thermal voltage: Ut = kT/q = 8.61734315e-5*T ~ 26mV
+    static constexpr double k = 1.380649e-23;    // Boltzmann Constant
+    static constexpr double q = 1.602176634e-19; // charge of an electron
+    static constexpr double temp = 27;           // temperature in °C
+    static constexpr double Ut = (k * (temp + 273.15)) / q;
+
+    const double Vdd;           ///< Positive supply voltage
     const double Vth;           ///< Threshold voltage
-    const double Ut;            ///< Thermal voltage: Ut = kT/q = 8.61734315e-5*T ~ 26mV
-    const double uCox;          ///< Transconductance coefficient: u*Cox
     const double Vddt;          ///< Vdd - Vth
+    double uCox;                ///< Transconductance coefficient: u*Cox
     //@}
 
     // Derived stuff
@@ -58,38 +84,43 @@ protected:
     /// Fixed point scaling for 16 bit op-amp output.
     const double N16;
 
+    const double voice_voltage_range;
+
     /// Current factor coefficient for op-amp integrators.
-    const double currFactorCoeff;
+    double currFactorCoeff;
 
     /// Lookup tables for gain and summer op-amps in output stage / filter.
     //@{
-    unsigned short* mixer[8];       //-V730_NOINIT this is initialized in the derived class constructor
-    unsigned short* summer[5];      //-V730_NOINIT this is initialized in the derived class constructor
-    unsigned short* gain_vol[16];   //-V730_NOINIT this is initialized in the derived class constructor
-    unsigned short* gain_res[16];   //-V730_NOINIT this is initialized in the derived class constructor
+    uint16_t* mixer;          //-V730_NOINIT this is initialized in the derived class constructor
+    uint16_t* summer;         //-V730_NOINIT this is initialized in the derived class constructor
+    uint16_t* volume;         //-V730_NOINIT this is initialized in the derived class constructor
+    uint16_t* resonance;      //-V730_NOINIT this is initialized in the derived class constructor
     //@}
 
     /// Reverse op-amp transfer function.
-    unsigned short opamp_rev[1 << 16]; //-V730_NOINIT this is initialized in the derived class constructor
+    uint16_t opamp_rev[1 << 16]; //-V730_NOINIT this is initialized in the derived class constructor
 
 private:
-    FilterModelConfig (const FilterModelConfig&) DELETE;
-    FilterModelConfig& operator= (const FilterModelConfig&) DELETE;
+    FilterModelConfig(const FilterModelConfig&) = delete;
+    FilterModelConfig& operator= (const FilterModelConfig&) = delete;
+
+    inline double getVoiceVoltage(float value, uint8_t env) const
+    {
+        return value * voice_voltage_range + getVoiceDC(env);
+    }
 
 protected:
     /**
      * @param vvr voice voltage range
-     * @param vdv voice DC voltage
      * @param c   capacitor value
-     * @param vdd Vdd
+     * @param vdd Vdd supply voltage
      * @param vth threshold voltage
      * @param ucox u*Cox
-     * @param ominv opamp min voltage
-     * @param omaxv opamp max voltage
+     * @param opamp_voltage opamp voltage array
+     * @param opamp_size opamp voltage array size
      */
     FilterModelConfig(
         double vvr,
-        double vdv,
         double c,
         double vdd,
         double vth,
@@ -98,67 +129,172 @@ protected:
         int opamp_size
     );
 
-    ~FilterModelConfig()
-    {
-        for (int i = 0; i < 8; i++)
-        {
-            delete [] mixer[i];
-        }
+    ~FilterModelConfig();
 
+    void calcCurrFactorCoeff();
+
+    virtual double getVoiceDC(uint8_t env) const = 0;
+
+    /**
+     * The filter summer operates at n ~ 1, and has 5 fundamentally different
+     * input configurations (2 - 6 input "resistors").
+     *
+     * Note that all "on" transistors are modeled as one. This is not
+     * entirely accurate, since the input for each transistor is different,
+     * and transistors are not linear components. However modeling all
+     * transistors separately would be extremely costly.
+     */
+    inline void buildSummerTable(const OpAmp& opampModel)
+    {
+        const double r_N16 = 1. / N16;
+
+        int idx = 0;
         for (int i = 0; i < 5; i++)
         {
-            delete [] summer[i];
-        }
+            const int idiv = 2 + i;        // 2 - 6 input "resistors".
+            const int size = idiv << 16;
+            const double n = idiv;
+            const double r_idiv = 1. / idiv;
+            opampModel.reset();
 
-        for (int i = 0; i < 16; i++)
+            for (int vi = 0; vi < size; vi++)
+            {
+                const double vin = vmin + vi * r_N16 * r_idiv; /* vmin .. vmax */
+                summer[idx++] = getNormalizedValue(opampModel.solve(n, vin));
+            }
+        }
+    }
+
+    /**
+     * The audio mixer operates at n ~ 8/6 (6581) or 8/5 (8580),
+     * and has 8 fundamentally different input configurations
+     * (0 - 7 input "resistors").
+     *
+     * All "on", transistors are modeled as one - see comments above for
+     * the filter summer.
+     */
+    inline void buildMixerTable(const OpAmp& opampModel, double nRatio)
+    {
+        const double r_N16 = 1. / N16;
+
+        int idx = 0;
+        for (int i = 0; i < 8; i++)
         {
-            delete [] gain_vol[i];
-            delete [] gain_res[i];
+            const int idiv = (i == 0) ? 1 : i;
+            const int size = (i == 0) ? 1 : i << 16;
+            const double n = i * nRatio;
+            const double r_idiv = 1. / idiv;
+            opampModel.reset();
+
+            for (int vi = 0; vi < size; vi++)
+            {
+                const double vin = vmin + vi * r_N16 * r_idiv; /* vmin .. vmax */
+                mixer[idx++] = getNormalizedValue(opampModel.solve(n, vin));
+            }
+        }
+    }
+
+    /**
+     * 4 bit "resistor" ladders in the audio output gain
+     * necessitate 16 gain tables.
+     * From die photographs of the volume "resistor" ladders
+     * it follows that gain ~ vol/12 (6581) or vol/16 (8580)
+     * (assuming ideal op-amps and ideal "resistors").
+     */
+    inline void buildVolumeTable(const OpAmp& opampModel, double nDivisor)
+    {
+        const double r_N16 = 1. / N16;
+
+        int idx = 0;
+        for (int n8 = 0; n8 < 16; n8++)
+        {
+            constexpr int size = 1 << 16;
+            const double n = n8 / nDivisor;
+            opampModel.reset();
+
+            for (int vi = 0; vi < size; vi++)
+            {
+                const double vin = vmin + vi * r_N16; /* vmin .. vmax */
+                volume[idx++] = getNormalizedValue(opampModel.solve(n, vin));
+            }
+        }
+    }
+
+    /**
+     * 4 bit "resistor" ladders in the bandpass resonance gain
+     * necessitate 16 gain tables.
+     * From die photographs of the bandpass "resistor" ladders
+     * it follows that 1/Q ~ ~res/8 (6581) or 2^((4 - res)/8) (8580)
+     * (assuming ideal op-amps and ideal "resistors").
+     */
+    inline void buildResonanceTable(const OpAmp& opampModel, const double resonance_n[16])
+    {
+        const double r_N16 = 1. / N16;
+
+        int idx = 0;
+        for (int n8 = 0; n8 < 16; n8++)
+        {
+            constexpr int size = 1 << 16;
+            opampModel.reset();
+
+            for (int vi = 0; vi < size; vi++)
+            {
+                const double vin = vmin + vi * r_N16; /* vmin .. vmax */
+                resonance[idx++] = getNormalizedValue(opampModel.solve(resonance_n[n8], vin));
+            }
         }
     }
 
 public:
-    unsigned short** getGainVol() { return gain_vol; }
-    unsigned short** getGainRes() { return gain_res; }
-    unsigned short** getSummer() { return summer; }
-    unsigned short** getMixer() { return mixer; }
+    uint16_t* getVolume() const { return volume; }
+    uint16_t* getResonance() const { return resonance; }
+    uint16_t* getSummer() const { return summer; }
+    uint16_t* getMixer() const { return mixer; }
 
-    /**
-     * The digital range of one voice is 20 bits; create a scaling term
-     * for multiplication which fits in 11 bits.
-     */
-    int getVoiceScaleS11() const { return static_cast<int>((norm * ((1 << 11) - 1)) * voice_voltage_range); }
-
-    /**
-     * The "zero" output level of the voices.
-     */
-    int getNormalizedVoiceDC() const { return static_cast<int>(N16 * (voice_DC_voltage - vmin)); }
-
-    inline unsigned short getOpampRev(int i) const { return opamp_rev[i]; }
+    inline uint16_t getOpampRev(int i) const { return opamp_rev[i]; }
     inline double getVddt() const { return Vddt; }
     inline double getVth() const { return Vth; }
-    inline double getVoiceDCVoltage() const { return voice_DC_voltage; }
 
     // helper functions
-    inline unsigned short getNormalizedValue(double value) const
+
+    inline uint16_t getNormalizedValue(double value) const
     {
-        const double tmp = N16 * (value - vmin);
-        assert(tmp > -0.5 && tmp < 65535.5);
-        return static_cast<unsigned short>(tmp + 0.5);
+        return to_uint16(N16 * (value - vmin));
     }
 
-    inline unsigned short getNormalizedCurrentFactor(double wl) const
+    template<int N>
+    inline uint16_t getNormalizedCurrentFactor(double wl) const
     {
-        const double tmp = (1 << 13) * currFactorCoeff * wl;
-        assert(tmp > -0.5 && tmp < 65535.5);
-        return static_cast<unsigned short>(tmp + 0.5);
+        return to_uint16((1 << N) * currFactorCoeff * wl);
     }
 
-    inline unsigned short getNVmin() const {
-        const double tmp = N16 * vmin;
-        assert(tmp > -0.5 && tmp < 65535.5);
-        return static_cast<unsigned short>(tmp + 0.5);
+    inline uint16_t getNVmin() const
+    {
+        return to_uint16(N16 * vmin);
     }
+
+    inline int32_t getNormalizedVoice(float value, uint8_t env) const
+    {
+        return static_cast<int32_t>(getNormalizedValue(getVoiceVoltage(value, env)));
+    }
+};
+
+template<>
+struct FilterModelConfig::summer_offset<0>
+{
+    static constexpr int value = 0;
+};
+
+template<>
+struct FilterModelConfig::mixer_offset<1>
+{
+    static constexpr int value = 1;
+};
+
+template<>
+struct FilterModelConfig::mixer_offset<0>
+{
+    static constexpr int value = 0;
 };
 
 } // namespace reSIDfp

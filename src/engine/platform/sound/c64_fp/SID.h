@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2016 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2026 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004 Dag Lem <resid@nimrod.no>
  *
@@ -25,9 +25,18 @@
 
 #include <memory>
 
-#include "siddefs-fp.h"
+#include <cassert>
+#include <cstdint>
 
-#include "sidcxx11.h"
+#include "residfp/residfp_defs.h"
+#include "siddefs-fp.h"
+#include "ExternalFilter.h"
+#include "Filter.h"
+#include "Voice.h"
+#include "Limiter.h"
+#include "Noise.h"
+
+#include "State.h"
 
 namespace reSIDfp
 {
@@ -35,9 +44,6 @@ namespace reSIDfp
 class Filter;
 class Filter6581;
 class Filter8580;
-class ExternalFilter;
-class Potentiometer;
-class Voice;
 class Resampler;
 
 /**
@@ -49,7 +55,7 @@ private:
     const char* message;
 
 public:
-    SIDError(const char* msg) :
+    explicit SIDError(const char* msg) :
         message(msg) {}
     const char* getMessage() const { return message; }
 };
@@ -59,33 +65,34 @@ public:
  */
 class SID
 {
+    friend class State;
+
 private:
     /// Currently active filter
     Filter* filter;
 
     /// Filter used, if model is set to 6581
-    std::unique_ptr<Filter6581> const filter6581;
+    Filter6581* const filter6581;
 
     /// Filter used, if model is set to 8580
-    std::unique_ptr<Filter8580> const filter8580;
+    Filter8580* const filter8580;
+
+    /// Resampler used by audio generation code.
+    std::unique_ptr<Resampler> resampler;
 
     /**
      * External filter that provides high-pass and low-pass filtering
      * to adjust sound tone slightly.
      */
-    std::unique_ptr<ExternalFilter> const externalFilter;
-
-    /// Resampler used by audio generation code.
-    std::unique_ptr<Resampler> resampler;
-
-    /// Paddle X register support
-    std::unique_ptr<Potentiometer> const potX;
-
-    /// Paddle Y register support
-    std::unique_ptr<Potentiometer> const potY;
+    ExternalFilter externalFilter;
 
     /// SID voices
-    std::unique_ptr<Voice> voice[3];
+    Voice voice[3];
+
+    Noise m_noise;
+
+    /// Used to amplify the output by x/2 to get an adequate playback volume
+    int scaleFactor;
 
     /// Time to live for the last written value
     int busValueTtl;
@@ -96,14 +103,28 @@ private:
     /// Time until #voiceSync must be run.
     unsigned int nextVoiceSync;
 
+    unsigned int offset_6581;
+
     /// Currently active chip model.
     ChipModel model;
 
+    /// Currently selected combined waveforms strength.
+    CombinedWaveforms cws;
+
+    // Dac leakage
+    double dacLeakage;
+
     /// Last written value
-    unsigned char busValue;
+    uint8_t busValue;
 
     /// Flags for muted channels
     bool muted[3];
+
+    /// Paddle coordinates.
+    //@{
+    uint8_t paddleX = 0xff;
+    uint8_t paddleY = 0xff;
+    //@}
 
     /**
      * Emulated nonlinearity of the envelope DAC.
@@ -119,20 +140,16 @@ private:
      */
     float oscDAC[4096];
 
+    /// Parameters for save state
+    Params* p;
+
 private:
     /**
      * Age the bus value and zero it if it's TTL has expired.
      *
      * @param n the number of cycles
      */
-    void ageBusValue(unsigned int n);
-
-    /**
-     * Get output sample.
-     *
-     * @return the output sample
-     */
-    int output();
+    void ageBusValue(int n);
 
     /**
      * Calculate the numebr of cycles according to current parameters
@@ -141,6 +158,41 @@ private:
      * @param sync whether to do the actual voice synchronization
      */
     void voiceSync(bool sync);
+
+    /// clock waveform generators
+    inline void clockWaveGen()
+    {
+        voice[0].wave()->clock();
+        voice[1].wave()->clock();
+        voice[2].wave()->clock();
+    }
+
+    /// clock envelope generators
+    inline void clockEnvGen()
+    {
+        voice[0].envelope()->clock();
+        voice[1].envelope()->clock();
+        voice[2].envelope()->clock();
+    }
+
+    /// clock internal and external filters
+    inline int32_t clockFilt()
+    {
+        uint16_t filtOutput = filter->clock(voice[0], voice[1], voice[2]);
+        int32_t exFiltInput = static_cast<int32_t>(filtOutput) + INT16_MIN;
+        return externalFilter.clock(exFiltInput);
+    }
+
+    /// scale and limit output
+    inline int16_t getOutput() const
+    {
+        const int32_t out = (scaleFactor * resampler->output()) / 2;
+        return Limiter::softClip(out + m_noise.output());
+    }
+
+private:
+    SID(const SID&) = delete;
+    SID& operator=(const SID&) = delete;
 
 public:
     SID();
@@ -162,6 +214,14 @@ public:
     ChipModel getChipModel() const { return model; }
 
     /**
+     * Set combined waveforms strength.
+     *
+     * @param cws strength of combined waveforms
+     * @throw SIDError
+     */
+    void setCombinedWaveforms(CombinedWaveforms cws);
+
+    /**
      * SID reset.
      */
     void reset();
@@ -175,6 +235,14 @@ public:
      * @param value input level to set
      */
     void input(int value);
+
+    /**
+     * Read registers without altering state.
+     *
+     * @param offset SID register to read
+     * @return value read from chip
+     */
+    uint8_t peek(int offset) const;
 
     /**
      * Read registers.
@@ -196,7 +264,7 @@ public:
      * @param offset SID register to read
      * @return value read from chip
      */
-    unsigned char read(int offset);
+    uint8_t read(int offset);
 
     /**
      * Write registers.
@@ -204,7 +272,7 @@ public:
      * @param offset chip register to write
      * @param value value to write
      */
-    void write(int offset, unsigned char value);
+    void write(int offset, uint8_t value);
 
     /**
      * SID voice muting.
@@ -236,24 +304,45 @@ public:
      * @param clockFrequency System clock frequency at Hz
      * @param method sampling method to use
      * @param samplingFrequency Desired output sampling rate
-     * @param highestAccurateFrequency
      * @throw SIDError
      */
-    void setSamplingParameters(double clockFrequency, SamplingMethod method, double samplingFrequency, double highestAccurateFrequency);
+    void setSamplingParameters(
+        double clockFrequency,
+        SamplingMethod method,
+        double samplingFrequency
+    );
 
     /**
-     * Clock SID forward using chosen output sampling algorithm.
+     * Clock SID forward using chosen output resampling algorithm.
      *
      * @param cycles c64 clocks to clock
      * @param buf audio output buffer
      * @return number of samples produced
      */
-    int clock(unsigned int cycles, short* buf);
+    int clock(unsigned int cycles, int16_t* buf);
+
+    /**
+     * Clock SID forward using chosen output resampling algorithm.
+     *
+     * @param buf audio output buffer
+     * @param bufSize the buffer size
+     * @return number of c64 clocks run
+     */
+    int clock(int16_t* buf, int bufSize);
+
+    /**
+     * Clock SID forward with no audio production.
+     * Only the digital parts are emulated,
+     * the analog stage is ignored.
+     *
+     * @param cycles c64 clocks to clock.
+     */
+    void clockDigital(unsigned int cycles);
 
     /**
      * Clock SID forward with no audio production.
      *
-     * _Warning_:
+     * @note:
      * You can't mix this method of clocking with the audio-producing
      * clock() because components that don't affect OSC3/ENV3 are not
      * emulated.
@@ -270,6 +359,13 @@ public:
     void setFilter6581Curve(double filterCurve);
 
     /**
+    * Set filter range parameter for 6581 model
+    *
+    * @see Filter6581::setFilterRange(double)
+    */
+    void setFilter6581Range(double adjustment);
+
+    /**
      * Set filter curve parameter for 8580 model.
      *
      * @see Filter8580::setFilterCurve(double)
@@ -282,24 +378,56 @@ public:
      * @param enable false to turn off filter emulation
      */
     void enableFilter(bool enable);
+
+    /**
+     * Set paddle coordinates.
+     */
+    void setPaddle(uint8_t x, uint8_t y);
+
+    /*
+     * Set the DAC leakage level.
+     */
+    void setDacLeakage(double level);
+
+    /*
+     * Set the 6581 wave offset.
+     */
+    void setOffset6581(double offset);
+
+    /*
+     * Set the DC-Blocker resistance.
+     */
+    void setDCBRes(double res);
+
+    /**
+     * Set caps for 6581 model.
+     */
+    void set6581caps(CapsType type);
+
+    /**
+     * Set strong P+S for 6581 model.
+     */
+    void enableStrongPS(bool enable);
+
+    /*
+     * Set the background noise level.
+     */
+    void setNoiseLevel(int level);
 };
 
 } // namespace reSIDfp
 
-#if RESID_INLINING || defined(SID_CPP)
+#if RESIDFP_INLINING || defined(SID_CPP)
 
 #include <algorithm>
 
-#include "Filter.h"
-#include "ExternalFilter.h"
-#include "Voice.h"
 #include "resample/Resampler.h"
 
 namespace reSIDfp
 {
 
-RESID_INLINE
-void SID::ageBusValue(unsigned int n)
+RESIDFP_INLINE
+void SID::ageBusValue(int n)
 {
     if (likely(busValueTtl != 0))
     {
@@ -313,24 +441,11 @@ void SID::ageBusValue(unsigned int n)
     }
 }
 
-RESID_INLINE
-int SID::output()
+RESIDFP_INLINE
+int SID::clock(unsigned int cycles, int16_t* buf)
 {
-    const int v1 = voice[0]->output(voice[2]->wave());
-    const int v2 = voice[1]->output(voice[0]->wave());
-    const int v3 = voice[2]->output(voice[1]->wave());
+    assert(buf);
 
-    lastChanOut[0]=muted[0]?0:v1;
-    lastChanOut[1]=muted[1]?0:v2;
-    lastChanOut[2]=muted[2]?0:v3;
-
-    return externalFilter->clock(filter->clock(muted[0]?0:v1, muted[1]?0:v2, muted[2]?0:v3));
-}
-
-
-RESID_INLINE
-int SID::clock(unsigned int cycles, short* buf)
-{
     ageBusValue(cycles);
     int s = 0;
 
@@ -342,19 +457,13 @@ int SID::clock(unsigned int cycles, short* buf)
         {
             for (unsigned int i = 0; i < delta_t; i++)
             {
-                // clock waveform generators
-                voice[0]->wave()->clock();
-                voice[1]->wave()->clock();
-                voice[2]->wave()->clock();
+                clockWaveGen();
+                clockEnvGen();
 
-                // clock envelope generators
-                voice[0]->envelope()->clock();
-                voice[1]->envelope()->clock();
-                voice[2]->envelope()->clock();
-
-                if (unlikely(resampler->input(output())))
+                int32_t output = clockFilt();
+                if (unlikely(resampler->input(output)))
                 {
-                    buf[s++] = resampler->getOutput();
+                    buf[s++] = getOutput();
                 }
             }
 
@@ -369,6 +478,54 @@ int SID::clock(unsigned int cycles, short* buf)
     }
 
     return s;
+}
+
+RESIDFP_INLINE
+int SID::clock(int16_t* buf, int bufSize)
+{
+    assert(buf);
+    assert(bufSize > 0);
+
+    int cycles = 0;
+
+    for (int s = 0; s < bufSize;)
+    {
+        unsigned int delta_t = nextVoiceSync;
+
+        if (likely(delta_t > 0))
+        {
+            unsigned int i = 0;
+            do
+            {
+                i++;
+                clockWaveGen();
+                clockEnvGen();
+
+                int32_t output = clockFilt();
+                if (unlikely(resampler->input(output)))
+                {
+                    buf[s++] = getOutput();
+                    if (unlikely(s == bufSize))
+                    {
+                        break;
+                    }
+                }
+            }
+            while (i < delta_t);
+
+            cycles += i;
+            nextVoiceSync -= i;
+        }
+
+        if (likely(nextVoiceSync == 0))
+        {
+            voiceSync(true);
+        }
+    }
+
+    ageBusValue(cycles);
+
+    return cycles;
 }
 
 } // namespace reSIDfp

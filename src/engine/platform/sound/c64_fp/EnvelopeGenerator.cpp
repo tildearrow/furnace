@@ -39,7 +39,7 @@ namespace reSIDfp
  *
  * see [kevtris.org](http://blog.kevtris.org/?p=13)
  */
-const unsigned int EnvelopeGenerator::adsrtable[16] =
+const uint16_t EnvelopeGenerator::adsrtable[16] =
 {
     0x007f,
     0x3000,
@@ -61,6 +61,7 @@ const unsigned int EnvelopeGenerator::adsrtable[16] =
 
 void EnvelopeGenerator::reset()
 {
+  
     envelope_pipeline = 0;
 
     state_pipeline = 0;
@@ -78,16 +79,12 @@ void EnvelopeGenerator::reset()
     exponential_counter_period = 1;
     new_exponential_counter_period = 0;
 
-    state = RELEASE;
+    state = State::RELEASE;
     counter_enabled = true;
-    rate = 0;
-
-    envelope_counter = 0;
-    env3 = 0;
-    lfsr = 0x7fff;
+    rate = adsrtable[release];
 }
 
-void EnvelopeGenerator::writeCONTROL_REG(unsigned char control)
+void EnvelopeGenerator::writeCONTROL_REG(uint8_t control)
 {
     const bool gate_next = (control & 0x01) != 0;
 
@@ -101,7 +98,7 @@ void EnvelopeGenerator::writeCONTROL_REG(unsigned char control)
         if (gate_next)
         {
             // Gate bit on:  Start attack, decay, sustain.
-            next_state = ATTACK;
+            next_state = State::ATTACK;
             state_pipeline = 2;
 
             if (resetLfsr || (exponential_pipeline == 2))
@@ -116,28 +113,28 @@ void EnvelopeGenerator::writeCONTROL_REG(unsigned char control)
         else
         {
             // Gate bit off: Start release.
-            next_state = RELEASE;
+            next_state = State::RELEASE;
             state_pipeline = envelope_pipeline > 0 ? 3 : 2;
         }
     }
 }
 
-void EnvelopeGenerator::writeATTACK_DECAY(unsigned char attack_decay)
+void EnvelopeGenerator::writeATTACK_DECAY(uint8_t attack_decay)
 {
     attack = (attack_decay >> 4) & 0x0f;
     decay = attack_decay & 0x0f;
 
-    if (state == ATTACK)
+    if (state == State::ATTACK)
     {
         rate = adsrtable[attack];
     }
-    else if (state == DECAY_SUSTAIN)
+    else if (state == State::DECAY_SUSTAIN)
     {
         rate = adsrtable[decay];
     }
 }
 
-void EnvelopeGenerator::writeSUSTAIN_RELEASE(unsigned char sustain_release)
+void EnvelopeGenerator::writeSUSTAIN_RELEASE(uint8_t sustain_release)
 {
     // From the sustain levels it follows that both the low and high 4 bits
     // of the envelope counter are compared to the 4-bit sustain value.
@@ -149,9 +146,13 @@ void EnvelopeGenerator::writeSUSTAIN_RELEASE(unsigned char sustain_release)
 
     release = sustain_release & 0x0f;
 
-    if (state == RELEASE)
+    if (state == State::RELEASE)
     {
-        rate = adsrtable[release];
+        rate = 0;
+
+        envelope_counter = 0;
+        env3 = 0;
+        lfsr = 0x7fff;
     }
 }
 

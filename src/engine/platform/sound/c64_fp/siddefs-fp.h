@@ -30,6 +30,14 @@
 #define HAVE_BUILTIN_EXPECT 0
 #endif
 
+#ifndef RESIDFP_INLINE
+#  define RESIDFP_INLINE inline
+#endif
+
+#ifndef RESIDFP_INLINING
+#  define RESIDFP_INLINING 1
+#endif
+
 #ifndef M_PI
 #  define M_PI    3.14159265358979323846
 #endif
@@ -43,13 +51,6 @@
 #  define unlikely(x)    (x)
 #endif
 
-namespace reSIDfp {
-
-typedef enum { MOS6581=1, MOS8580 } ChipModel;
-
-typedef enum { DECIMATE=1, RESAMPLE } SamplingMethod;
-}
-
 extern "C"
 {
 #ifndef __VERSION_CC__
@@ -58,9 +59,5 @@ extern const char* residfp_version_string;
 const char* residfp_version_string = "furnace";
 #endif
 }
-
-// Inlining on/off.
-#define RESID_INLINING 1
-#define RESID_INLINE inline
 
 #endif // SIDDEFS_FP_H

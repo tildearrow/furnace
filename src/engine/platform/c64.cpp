@@ -942,7 +942,7 @@ void DivPlatformC64::setFlags(const DivConfig& flags) {
   rate=chipClock;
   if (sidCore>0) {
     rate/=(sidCore==2)?coreQuality:4;
-    if (sidCore==1) sid_fp->setSamplingParameters(chipClock,reSIDfp::DECIMATE,rate,0);
+    if (sidCore==1) sid_fp->setSamplingParameters(chipClock,reSIDfp::DECIMATE,rate);
   }
   for (int i=0; i<4; i++) {
     oscBuf[i]->setRate(rate);
@@ -1039,7 +1039,7 @@ int DivPlatformC64::init(DivEngine* p, int channels, int sugRate, const DivConfi
     if (sidCore==2) {
       // do nothing
     } else if (sidCore==1) {
-      sid_fp->setChipModel(reSIDfp::MOS6581);
+      sid_fp->setChipModel(reSIDfp::ChipModel::MOS6581);
     } else {
       sid->set_chip_model(MOS6581);
     }
@@ -1047,7 +1047,7 @@ int DivPlatformC64::init(DivEngine* p, int channels, int sugRate, const DivConfi
     if (sidCore==2) {
       // do nothing
     } else if (sidCore==1) {
-      sid_fp->setChipModel(reSIDfp::MOS8580);
+      sid_fp->setChipModel(reSIDfp::ChipModel::CSG8580);
     } else {
       sid->set_chip_model(MOS8580);
     }
