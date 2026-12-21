@@ -441,7 +441,7 @@ void SID::ageBusValue(int n)
     }
 }
 
-RESID_INLINE
+RESIDFP_INLINE
 int SID::output()
 {
     const int v1 = voice[0]->output(voice[2]->wave());
