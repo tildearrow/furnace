@@ -26,31 +26,6 @@
 #define CHIP_FREQBASE fmFreqBase
 #define CHIP_DIVIDER fmDivBase
 
-void DivOPNInterface::ymfm_set_timer(uint32_t tnum, int32_t duration_in_clocks) {
-  if (tnum==1) {
-    setB=duration_in_clocks;
-  } else if (tnum==0) {
-    setA=duration_in_clocks;
-  }
-}
-
-void DivOPNInterface::clock(int cycles) {
-  if (setA>=0) {
-    countA-=cycles;
-    if (countA<0) {
-      m_engine->engine_timer_expired(0);
-      countA+=setA;
-    }
-  }
-  if (setB>=0) {
-    countB-=cycles;
-    if (countB<0) {
-      m_engine->engine_timer_expired(1);
-      countB+=setB;
-    }
-  }
-}
-
 void DivPlatformYM2612::processDAC(int iRate) {
   if (interruptSim>0) {
     interruptSim--;

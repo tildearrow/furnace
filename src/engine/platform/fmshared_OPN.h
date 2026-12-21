@@ -28,67 +28,6 @@
 
 #include "ay.h"
 
-#define PLEASE_HELP_ME(_targetChan,blk) \
-  int boundaryBottom=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,60,false); \
-  int boundaryTop=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,72,false); \
-  int destFreq=NOTE_FNUM_BLOCK(c.value2,11,blk); \
-  int newFreq; \
-  bool return2=false; \
-  if (_targetChan.portaPause) { \
-    if (parent->song.compatFlags.oldOctaveBoundary) { \
-      if ((_targetChan.portaPauseFreq&0xf800)>(_targetChan.baseFreq&0xf800)) { \
-        _targetChan.baseFreq=((_targetChan.baseFreq&0x7ff)>>1)|(_targetChan.portaPauseFreq&0xf800); \
-      } else { \
-        _targetChan.baseFreq=((_targetChan.baseFreq&0x7ff)<<1)|(_targetChan.portaPauseFreq&0xf800); \
-      } \
-      c.value*=2; \
-    } else { \
-      _targetChan.baseFreq=_targetChan.portaPauseFreq; \
-    } \
-  } \
-  if (destFreq>_targetChan.baseFreq) { \
-    newFreq=_targetChan.baseFreq+c.value; \
-    if (newFreq>=destFreq) { \
-      newFreq=destFreq; \
-      return2=true; \
-    } \
-  } else { \
-    newFreq=_targetChan.baseFreq-c.value; \
-    if (newFreq<=destFreq) { \
-      newFreq=destFreq; \
-      return2=true; \
-    } \
-  } \
-  /* check for octave boundary */ \
-  /* what the heck! */ \
-  if (!_targetChan.portaPause) { \
-    if ((newFreq&0x7ff)>boundaryTop && (newFreq&0xf800)<0x3800) { \
-      if (parent->song.compatFlags.fbPortaPause) { \
-        _targetChan.portaPauseFreq=(boundaryBottom)|((newFreq+0x800)&0xf800); \
-        _targetChan.portaPause=true; \
-        break; \
-      } else { \
-        newFreq=((newFreq&0x7ff)>>1)|((newFreq+0x800)&0xf800); \
-      } \
-    } \
-    if ((newFreq&0x7ff)<boundaryBottom && (newFreq&0xf800)>0) { \
-      if (parent->song.compatFlags.fbPortaPause) { \
-        _targetChan.portaPauseFreq=newFreq=(boundaryTop-1)|((newFreq-0x800)&0xf800); \
-        _targetChan.portaPause=true; \
-        break; \
-      } else { \
-        newFreq=((newFreq&0x7ff)<<1)|((newFreq-0x800)&0xf800); \
-      } \
-    } \
-  } \
-  _targetChan.portaPause=false; \
-  _targetChan.freqChanged=true; \
-  _targetChan.baseFreq=newFreq; \
-  if (return2) { \
-    _targetChan.inPorta=false; \
-    return 2; \
-  }
-
 #define IS_EXTCH_MUTED (isOpMuted[0] && isOpMuted[1] && isOpMuted[2] && isOpMuted[3])
 
 #define OPN_OSCBUF_BEGIN_ALL(_len) \
@@ -199,6 +138,9 @@ class DivPlatformOPN: public DivPlatformFMBase {
       bool setPos;
       signed char dacOutput;
 
+      // OPN
+      int portaPauseFreq;
+
       OPNChannel(bool linear=true):
         FMChannel(linear),
         psgMode(1),
@@ -214,32 +156,23 @@ class DivPlatformOPN: public DivPlatformFMBase {
         dacDelay(0),
         dacDirection(false),
         setPos(false),
-        dacOutput(0) {}
+        dacOutput(0),
+        portaPauseFreq(0) {}
     };
 
-    struct OPNOpChannel: public SharedChannel {
-      unsigned char freqH, freqL;
-      int portaPauseFreq;
-      signed char konCycles;
+    struct OPNOpChannel: public OPNChannel {
       unsigned char block;
-      unsigned char pan;
-      bool mask, hardReset;
+      bool mask;
       OPNOpChannel(bool linear=true):
-        SharedChannel(0,linear),
-        freqH(0),
-        freqL(0),
-        portaPauseFreq(0),
-        konCycles(0),
+        OPNChannel(linear),
         block(0),
-        pan(3),
-        mask(true),
-        hardReset(false) {}
+        mask(true) {}
     };
-    
+
     struct OPNChannelDef {
       OPNChannelType type;
       signed char subIndex;
-      
+
       OPNChannelDef(OPNChannelType t, signed char sub):
         type(t),
         subIndex(sub) {}
@@ -375,6 +308,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
     int dispatchADPCMA(DivCommand c);
     int dispatchADPCMB(DivCommand c);
     int dispatchCSM(DivCommand c);
+
+    int handleNonLinearPorta(DivCommand c, OPNChannel& targetChan, int blk);
 
     void muteChannelFM(int ch, bool mute);
     bool isReallyMuted(int ch);

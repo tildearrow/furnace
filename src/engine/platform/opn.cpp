@@ -23,6 +23,37 @@
 #include "fmshared_OPN.h"
 #include "../engine.h"
 
+// DivOPNInterface - required by ymfm
+
+// sets timers.
+void DivOPNInterface::ymfm_set_timer(uint32_t tnum, int32_t duration_in_clocks) {
+  if (tnum==1) { // timer B
+    setB=duration_in_clocks;
+  } else if (tnum==0) { // timer A
+    setA=duration_in_clocks;
+  }
+}
+
+void DivOPNInterface::clock(int cycles) {
+  // run timer A
+  if (setA>=0) {
+    countA-=cycles;
+    if (countA<0) {
+      m_engine->engine_timer_expired(0);
+      countA+=setA;
+    }
+  }
+
+  // run timer B
+  if (setB>=0) {
+    countB-=cycles;
+    if (countB<0) {
+      m_engine->engine_timer_expired(1);
+      countB+=setB;
+    }
+  }
+}
+
 // these must be set because we still use legacy calcBaseFreq/calcFreq.
 // fmFreqBase and fmDivBase may change due to YM2203/YM2608's prescaler feature.
 #define CHIP_FREQBASE fmFreqBase
@@ -1080,16 +1111,22 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
       DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_FM);
+      // ignore virtual sample channels
       if (c.chan>=6) break;
   
+      // initialize the macro interpreter
       chan[c.chan].macroInit(ins);
+
+      // set output volume if we don't have a vol macro
       if (!chan[c.chan].std.vol.will) {
         chan[c.chan].outVol=chan[c.chan].vol;
       }
   
+      // update FM parameters
       commitState(c.chan,ins);
       chan[c.chan].insChanged=false;
   
+      // set note frequency
       if (c.value!=DIV_NOTE_NULL) {
         chan[c.chan].baseFreq=NOTE_FNUM_BLOCK(c.value,11,chan[c.chan].state.block);
         chan[c.chan].rawFreq=c.value&DIV_NOTE_RAW_FLAG;
@@ -1097,36 +1134,50 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
         chan[c.chan].note=c.value;
         chan[c.chan].freqChanged=true;
       }
+      // set key on state
       chan[c.chan].keyOn=true;
       chan[c.chan].active=true;
       break;
     }
     case DIV_CMD_NOTE_OFF:
+      // set key off state
       chan[c.chan].keyOff=true;
       chan[c.chan].keyOn=false;
       chan[c.chan].active=false;
       break;
     case DIV_CMD_NOTE_OFF_ENV:
+      // same as note off, but releases macro as well
       chan[c.chan].keyOff=true;
       chan[c.chan].keyOn=false;
       chan[c.chan].active=false;
       chan[c.chan].std.release();
       break;
     case DIV_CMD_ENV_RELEASE:
+      // release macro
       chan[c.chan].std.release();
       break;
     case DIV_CMD_VOLUME: {
+      // set volume
       chan[c.chan].vol=c.value;
+      // update output volume if there isn't a volume macro
       if (!chan[c.chan].std.vol.has) {
         chan[c.chan].outVol=c.value;
       }
+
+      // write volume (FM channels only)
       if (c.chan>=6) break;
       for (int i=0; i<4; i++) {
         unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
         DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
+        // if muted, set TL to lowest
         if (isMuted[c.chan] || !op.enable) {
           rWrite(baseAddr+ADDR_TL,127);
         } else {
+          // KVS is "key velocity sensitivity".
+          // in Furnace it is a single off/on/auto value which controls how will an operator react to volume changes:
+          // - if set to ON, op TL is always scaled with volume.
+          // - if set to OFF, op TL is not scaled.
+          // - if set to AUTO (default), op TL is scaled only if it is a carrier.
           if (KVS(c.chan,i)) {
             rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[c.chan].outVol&0x7f,127));
           } else {
@@ -1141,27 +1192,41 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
       break;
     }
     case DIV_CMD_INSTRUMENT:
+      // change instrument
       if (chan[c.chan].ins!=c.value || c.value2==1) {
         chan[c.chan].insChanged=true;
       }
       chan[c.chan].ins=c.value;
       break;
     case DIV_CMD_PANNING: {
+      // not on YM2203 which is mono
+      if (chipModel==OPN_YM2203) break;
+
+      // set panning
+      // the effective channel is channel 6 in the event panning is set on a sample channel
       if (c.chan>5) c.chan=5;
+
+      // a panning value of `00` should translate to left + right
       if (c.value==0 && c.value2==0) {
         chan[c.chan].pan=3;
       } else {
         chan[c.chan].pan=(c.value2>0)|((c.value>0)<<1);
       }
+
+      // write new panning
       rWrite(chanOffs[c.chan]+ADDR_LRAF,(isReallyMuted(c.chan)?0:(chan[c.chan].pan<<6))|(chan[c.chan].state.fms&7)|((chan[c.chan].state.ams&3)<<4));
       break;
     }
     case DIV_CMD_PITCH: {
+      // set pitch
       chan[c.chan].pitch=c.value;
       chan[c.chan].freqChanged=true;
       break;
     }
     case DIV_CMD_NOTE_PORTA: {
+      // FM portamento is a convoluted process which varies depending on several compatibility flags...
+
+      // first we check for linear pitch (in that case the portamento process is much simpler)
       if (parent->song.compatFlags.linearPitch) {
         // TODO: use DivPitchTable.
         int destFreq=(c.value2+chan[c.chan].sampleNoteDelta)<<7;
@@ -1186,6 +1251,9 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
         }
         break;
       }
+
+      // now check whether it's a sample channel
+      // it's still rather easy in that case
       if (c.chan>=5 && chan[c.chan].dacMode) {
         int destFreq=parent->calcBaseFreq(1,1,c.value2+chan[c.chan].sampleNoteDelta,false);
         bool return2=false;
@@ -1209,7 +1277,11 @@ int DivPlatformOPN::dispatchFM(DivCommand c) {
         }
         break;
       }
-      PLEASE_HELP_ME(chan[c.chan],chan[c.chan].state.block);
+
+      // final unfortunate situation: non-linear pitch.
+      // there are lots of variables involved in portamento since OPN uses f-num/block frequency representation.
+      // see the handleNonLinearPorta function for more information.
+      return handleNonLinearPorta(c,chan[c.chan],chan[c.chan].state.block);
       break;
     }
     // TODO: these shouldn't be here
@@ -1649,7 +1721,7 @@ int DivPlatformOPN::dispatchOp(DivCommand c) {
         }
         break;
       }
-      PLEASE_HELP_ME(opChan[ch],sharedExtBlock?chan[2].state.block:opChan[ch].block);
+      return handleNonLinearPorta(c,opChan[ch],sharedExtBlock?chan[2].state.block:opChan[ch].block);
       break;
     }
     case DIV_CMD_SAMPLE_MODE: {
@@ -2546,6 +2618,110 @@ int DivPlatformOPN::dispatch(DivCommand c) {
   return 0;
 }
 
+// the non-linear porta situation is crazy.
+// first of all, OPN has a unique frequency representation, divided into two parts: f-num and block.
+// the f-num is the frequency, and the block is a shifter to the f-num (essentially an octave selector).
+// second, there's a bunch of DefleMask behavior compatibility to take into account.
+// yeah. in particular, some "octave boundary" behavior where going above the upper boundary of an octave will
+// result in the block being increased and the f-num starting from the bottom of an octave (and vice-versa).
+// not only that, but there's also a "porta pause" quirk where for some reason the frequency freezes when
+// crossing an octave boundary.
+// I'll try my best to explain this code, but as you can see, it's a mess.
+// even if I were to remove this, I would still have to keep the octave boundary behavior into account, as
+// it is more intuitive than having the f-num suddenly go down to zero and ruin your morning.
+int DivPlatformOPN::handleNonLinearPorta(DivCommand c, OPNChannel& targetChan, int blk) {
+  // first calculate the bounds of an octave...
+  int boundaryBottom=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,60,false);
+  int boundaryTop=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,72,false);
+  // calculate the destination frequency
+  int destFreq=NOTE_FNUM_BLOCK(c.value2,11,blk);
+  // this will be the new frequency
+  int newFreq;
+  // we return 2 if the portamento is done
+  bool return2=false;
+
+  // when porta pause is on, we shift the base frequency's f-num and use the cached porta pause frequency's block.
+  // the results in the frequency getting "locked" for one tick while the octave (block) changes.
+  // yeah, that's how crazy it is!
+  if (targetChan.portaPause) {
+    // COMPAT FLAG: old FM octave boundary behavior
+    // this is DefleMask behavior. it is explained in the previous comment.
+    if (parent->song.compatFlags.oldOctaveBoundary) {
+      if ((targetChan.portaPauseFreq&0xf800)>(targetChan.baseFreq&0xf800)) {
+        targetChan.baseFreq=((targetChan.baseFreq&0x7ff)>>1)|(targetChan.portaPauseFreq&0xf800);
+      } else {
+        targetChan.baseFreq=((targetChan.baseFreq&0x7ff)<<1)|(targetChan.portaPauseFreq&0xf800);
+      }
+      // then for some reason we gotta double the portamento speed!
+      c.value*=2;
+    } else {
+      // if the compat flag is off, just use the cached frequency.
+      targetChan.baseFreq=targetChan.portaPauseFreq;
+    }
+    // you might ask why aren't we disabling portaPause yet.
+    // don't worry. that'll happen shortly.
+  }
+
+  // this is your typical portamento code. slide until you reach the target frequency.
+  if (destFreq>targetChan.baseFreq) {
+    newFreq=targetChan.baseFreq+c.value;
+    if (newFreq>=destFreq) {
+      newFreq=destFreq;
+      return2=true;
+    }
+  } else {
+    newFreq=targetChan.baseFreq-c.value;
+    if (newFreq<=destFreq) {
+      newFreq=destFreq;
+      return2=true;
+    }
+  }
+
+  // if this isn't the porta pause tick, we must check whether the channel has crossed the bounds of an octave.
+  // if we're on the highest or lowest block (depending on porta direction), we skip these checks.
+  if (!targetChan.portaPause) {
+    // check upper bound
+    // the 0x3800 check prevents octave boundary behavior from triggering at the highest octave.
+    if ((newFreq&0x7ff)>boundaryTop && (newFreq&0xf800)<0x3800) {
+      // COMPAT FLAG: FM pitch slide octave boundary odd behavior
+      // enable it to replicate Defle's behavior of pausing porta for one tick when crossing the boundary.
+      if (parent->song.compatFlags.fbPortaPause) {
+        targetChan.portaPauseFreq=(boundaryBottom)|((newFreq+0x800)&0xf800);
+        targetChan.portaPause=true;
+        // we halt here.
+        // freqChanged doesn't get set. it's intentional.
+        return 1;
+      } else {
+        // otherwise we simply shift the f-num and increase the block.
+        newFreq=((newFreq&0x7ff)>>1)|((newFreq+0x800)&0xf800);
+      }
+    }
+    // check lower bound
+    // this is the same as the previous code but for the lower bound.
+    if ((newFreq&0x7ff)<boundaryBottom && (newFreq&0xf800)>0) {
+      if (parent->song.compatFlags.fbPortaPause) {
+        targetChan.portaPauseFreq=newFreq=(boundaryTop-1)|((newFreq-0x800)&0xf800);
+        targetChan.portaPause=true;
+        return 1;
+      } else {
+        newFreq=((newFreq&0x7ff)<<1)|((newFreq-0x800)&0xf800);
+      }
+    }
+  }
+  // we disable portaPause now. this won't happen if we just crossed the boundary.
+  targetChan.portaPause=false;
+  // now set the new frequency...
+  targetChan.freqChanged=true;
+  targetChan.baseFreq=newFreq;
+  // return 2 if the portamento has reached its target.
+  if (return2) {
+    targetChan.inPorta=false;
+    return 2;
+  }
+
+  return 1;
+}
+
 // update all parameters on an FM channel.
 void DivPlatformOPN::commitState(int ch, DivInstrument* ins) {
   if (chan[ch].insChanged) {
@@ -3177,8 +3353,8 @@ void DivPlatformOPN::forceIns() {
 bool DivPlatformOPN::isReallyMuted(int ch) {
   if (ch<5) return isMuted[ch];
   bool mute=true;
-  for (int i=5; i<maxFMChan; i++) {
-    if (!isMuted[ch]) {
+  for (int i=5; i<=maxFMChan; i++) {
+    if (!isMuted[i]) {
       mute=false;
       break;
     }
