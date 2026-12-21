@@ -117,6 +117,9 @@ private:
     /// Last written value
     uint8_t busValue;
 
+    /// Flags for muted channels
+    bool muted[3];
+
     /// Paddle coordinates.
     //@{
     uint8_t paddleX = 0xff;
@@ -195,6 +198,8 @@ public:
     SID();
     ~SID();
 
+    int lastChanOut[3];
+
     /**
      * Set chip model.
      *
@@ -268,6 +273,14 @@ public:
      * @param value value to write
      */
     void write(int offset, uint8_t value);
+
+    /**
+     * SID voice muting.
+     *
+     * @param channel channel to modify
+     * @param enable is muted?
+     */
+    void mute(int channel, bool enable) { muted[channel] = enable; }
 
     /**
      * Setting of SID sampling parameters.
@@ -426,6 +439,20 @@ void SID::ageBusValue(int n)
             busValueTtl = 0;
         }
     }
+}
+
+RESID_INLINE
+int SID::output()
+{
+    const int v1 = voice[0]->output(voice[2]->wave());
+    const int v2 = voice[1]->output(voice[0]->wave());
+    const int v3 = voice[2]->output(voice[1]->wave());
+
+    lastChanOut[0]=muted[0]?0:v1;
+    lastChanOut[1]=muted[1]?0:v2;
+    lastChanOut[2]=muted[2]?0:v3;
+
+    return externalFilter->clock(filter->clock(muted[0]?0:v1, muted[1]?0:v2, muted[2]?0:v3));
 }
 
 RESIDFP_INLINE
