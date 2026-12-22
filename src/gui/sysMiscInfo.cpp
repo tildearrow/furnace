@@ -88,7 +88,9 @@ const char* FurnaceGUI::getSystemPartNumber(DivSystem sys, DivConfig& flags) {
     case DIV_SYSTEM_YM2612_CSM:
     case DIV_SYSTEM_YM2612_DUALPCM:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT:
-    case DIV_SYSTEM_YM2612_EXT:{
+    case DIV_SYSTEM_YM2612_EXT:
+    case DIV_SYSTEM_YM2612_NEW:
+    case DIV_SYSTEM_YM2612_EXT_NEW: {
       int chipType=0;
       if (flags.has("chipType")) {
         chipType=flags.getInt("chipType",0);
@@ -134,11 +136,15 @@ const char* FurnaceGUI::getSystemPartNumber(DivSystem sys, DivConfig& flags) {
     case DIV_SYSTEM_YM2203:
     case DIV_SYSTEM_YM2203_EXT:
     case DIV_SYSTEM_YM2203_CSM:
+    case DIV_SYSTEM_YM2203_NEW:
+    case DIV_SYSTEM_YM2203_EXT_NEW:
       return "YM2203";
       break;
     case DIV_SYSTEM_YM2608:
     case DIV_SYSTEM_YM2608_CSM:
     case DIV_SYSTEM_YM2608_EXT:
+    case DIV_SYSTEM_YM2608_NEW:
+    case DIV_SYSTEM_YM2608_EXT_NEW:
       return "YM2608";
       break;
     case DIV_SYSTEM_OPLL:
@@ -197,6 +203,8 @@ const char* FurnaceGUI::getSystemPartNumber(DivSystem sys, DivConfig& flags) {
     case DIV_SYSTEM_YM2610B:
     case DIV_SYSTEM_YM2610B_CSM:
     case DIV_SYSTEM_YM2610B_EXT:
+    case DIV_SYSTEM_YM2610B_NEW:
+    case DIV_SYSTEM_YM2610B_EXT_NEW:
       return "YM2610B";
       break;
     case DIV_SYSTEM_SFX_BEEPER:
@@ -209,6 +217,8 @@ const char* FurnaceGUI::getSystemPartNumber(DivSystem sys, DivConfig& flags) {
     case DIV_SYSTEM_YM2610_CSM:
     case DIV_SYSTEM_YM2610_FULL:
     case DIV_SYSTEM_YM2610_FULL_EXT:
+    case DIV_SYSTEM_YM2610_NEW:
+    case DIV_SYSTEM_YM2610_EXT_NEW:
       return "YM2610";
       break;
     case DIV_SYSTEM_OPL:

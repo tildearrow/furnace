@@ -2268,33 +2268,6 @@ void DivEngine::testFunction() {
   logI("it works!");
 }
 
-int DivEngine::getEffectiveSampleRate(int rate) {
-  if (rate<1) return 0;
-  switch (song.system[0]) {
-    case DIV_SYSTEM_YMU759:
-      return 8000;
-    case DIV_SYSTEM_YM2612: case DIV_SYSTEM_YM2612_EXT:
-      return 1278409/(1280000/rate);
-    case DIV_SYSTEM_PCE:
-      return 1789773/(1789773/rate);
-    case DIV_SYSTEM_SEGAPCM:
-      return (31250*MIN(255,(rate*255/31250)))/255;
-    case DIV_SYSTEM_QSOUND:
-      return (24038*MIN(65535,(rate*4096/24038)))/4096;
-    case DIV_SYSTEM_YM2610_FULL: case DIV_SYSTEM_YM2610_FULL_EXT: case DIV_SYSTEM_YM2610B: case DIV_SYSTEM_YM2610B_EXT:
-      return 18518;
-    case DIV_SYSTEM_VERA:
-      return (48828*MIN(128,(rate*128/48828)))/128;
-    case DIV_SYSTEM_X1_010:
-      return (31250*MIN(255,(rate*16/31250)))/16; // TODO: support variable clock case
-    case DIV_SYSTEM_ES5506:
-      return (31250*MIN(131071,(rate*2048/31250)))/2048; // TODO: support variable clock, channel limit case
-    default:
-      break;
-  }
-  return rate;
-}
-
 short DivEngine::splitNoteToNote(short note, short octave) {
   if (note==100) {
     return DIV_NOTE_OFF;

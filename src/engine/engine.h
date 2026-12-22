@@ -1725,9 +1725,6 @@ class DivEngine {
     int fileToDivRate(int frate);
     int divToFileRate(int drate);
 
-    // get effective sample rate
-    int getEffectiveSampleRate(int rate);
-
     // convert between old and new note/octave format
     short splitNoteToNote(short note, short octave);
     void noteToSplitNote(short note, short& outNote, short& outOctave);

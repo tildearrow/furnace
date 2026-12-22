@@ -320,6 +320,25 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
       }
       ((DivPlatformYM2612*)dispatch)->setSoftPCM(true);
       break;
+    case DIV_SYSTEM_YM2612_NEW:
+      dispatch=new DivPlatformYM2612({
+        {OPN_CH_FM,     0},
+        {OPN_CH_FM,     1},
+        {OPN_CH_FM,     2},
+        {OPN_CH_FM,     3},
+        {OPN_CH_FM,     4},
+        {OPN_CH_FM_DAC, 5},
+        {OPN_CH_FM_DAC, 6},
+        {OPN_CH_FM_DAC, 7},
+        {OPN_CH_FM_DAC, 8}
+      });
+      if (isRender) {
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612CoreRender",0));
+      } else {
+        ((DivPlatformYM2612*)dispatch)->setYMFM(eng->getConfInt("ym2612Core",0));
+      }
+      ((DivPlatformYM2612*)dispatch)->setSoftPCM(true);
+      break;
     case DIV_SYSTEM_SMS:
       dispatch=new DivPlatformSMS;
       if (isRender) {
@@ -389,6 +408,30 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
       }
       break;
+    case DIV_SYSTEM_YM2610_NEW:
+      dispatch=new DivPlatformYM2610({
+        {OPN_CH_FM,      1},
+        {OPN_CH_FM,      2},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
+      });
+      if (isRender) {
+        ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
+      } else {
+        ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
+      }
+      break;
     case DIV_SYSTEM_YM2610_FULL_EXT:
       dispatch=new DivPlatformYM2610({
         {OPN_CH_FM,      1},
@@ -442,8 +485,62 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
       }
       break;
+    case DIV_SYSTEM_YM2610_EXT_NEW:
+      dispatch=new DivPlatformYM2610({
+        {OPN_CH_FM,      1},
+        {OPN_CH_EXTCH,   0},
+        {OPN_CH_EXTCH,   1},
+        {OPN_CH_EXTCH,   2},
+        {OPN_CH_EXTCH,   3},
+        {OPN_CH_CSM,     0},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
+      });
+      if (isRender) {
+        ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
+      } else {
+        ((DivPlatformYM2610*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
+      }
+      break;
     case DIV_SYSTEM_YM2610B:
       dispatch=new DivPlatformYM2610B;
+      if (isRender) {
+        ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
+      } else {
+        ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2610B_NEW:
+      dispatch=new DivPlatformYM2610B({
+        {OPN_CH_FM,      0},
+        {OPN_CH_FM,      1},
+        {OPN_CH_FM,      2},
+        {OPN_CH_FM,      3},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
+      });
       if (isRender) {
         ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
       } else {
@@ -500,6 +597,36 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_ADPCM_A, 5},
         {OPN_CH_ADPCM_B, 0},
         {OPN_CH_CSM,     0}
+      });
+      if (isRender) {
+        ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
+      } else {
+        ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCore",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2610B_EXT_NEW:
+      dispatch=new DivPlatformYM2610B({
+        {OPN_CH_FM,      0},
+        {OPN_CH_FM,      1},
+        {OPN_CH_EXTCH,   0},
+        {OPN_CH_EXTCH,   1},
+        {OPN_CH_EXTCH,   2},
+        {OPN_CH_EXTCH,   3},
+        {OPN_CH_CSM,     0},
+        {OPN_CH_FM,      3},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
       });
       if (isRender) {
         ((DivPlatformYM2610B*)dispatch)->setCombo(eng->getConfInt("opnbCoreRender",1));
@@ -566,10 +693,46 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_EXTCH, 1},
         {OPN_CH_EXTCH, 2},
         {OPN_CH_EXTCH, 3},
+        {OPN_CH_CSM,   0},
+        {OPN_CH_PSG,   0},
+        {OPN_CH_PSG,   1},
+        {OPN_CH_PSG,   2}
+      });
+      if (isRender) {
+        ((DivPlatformYM2203*)dispatch)->setCombo(eng->getConfInt("opn1CoreRender",1));
+      } else {
+        ((DivPlatformYM2203*)dispatch)->setCombo(eng->getConfInt("opn1Core",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2203_NEW:
+      dispatch=new DivPlatformYM2203({
+        {OPN_CH_FM,    0},
+        {OPN_CH_FM,    1},
+        {OPN_CH_FM,    2},
         {OPN_CH_PSG,   0},
         {OPN_CH_PSG,   1},
         {OPN_CH_PSG,   2},
-        {OPN_CH_CSM,   0}
+        {OPN_CH_PSG,   3}
+      });
+      if (isRender) {
+        ((DivPlatformYM2203*)dispatch)->setCombo(eng->getConfInt("opn1CoreRender",1));
+      } else {
+        ((DivPlatformYM2203*)dispatch)->setCombo(eng->getConfInt("opn1Core",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2203_EXT_NEW:
+      dispatch=new DivPlatformYM2203({
+        {OPN_CH_FM,    0},
+        {OPN_CH_FM,    1},
+        {OPN_CH_EXTCH, 0},
+        {OPN_CH_EXTCH, 1},
+        {OPN_CH_EXTCH, 2},
+        {OPN_CH_EXTCH, 3},
+        {OPN_CH_CSM,   0},
+        {OPN_CH_PSG,   0},
+        {OPN_CH_PSG,   1},
+        {OPN_CH_PSG,   2},
+        {OPN_CH_PSG,   3}
       });
       if (isRender) {
         ((DivPlatformYM2203*)dispatch)->setCombo(eng->getConfInt("opn1CoreRender",1));
@@ -579,6 +742,32 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
       break;
     case DIV_SYSTEM_YM2608:
       dispatch=new DivPlatformYM2608;
+      if (isRender) {
+        ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCoreRender",1));
+      } else {
+        ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCore",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2608_NEW:
+      dispatch=new DivPlatformYM2608({
+        {OPN_CH_FM,      0},
+        {OPN_CH_FM,      1},
+        {OPN_CH_FM,      2},
+        {OPN_CH_FM,      3},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
+      });
       if (isRender) {
         ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCoreRender",1));
       } else {
@@ -635,6 +824,36 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
         {OPN_CH_ADPCM_A, 5},
         {OPN_CH_ADPCM_B, 0},
         {OPN_CH_CSM,     0}
+      });
+      if (isRender) {
+        ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCoreRender",1));
+      } else {
+        ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCore",1));
+      }
+      break;
+    case DIV_SYSTEM_YM2608_EXT_NEW:
+      dispatch=new DivPlatformYM2608({
+        {OPN_CH_FM,      0},
+        {OPN_CH_FM,      1},
+        {OPN_CH_EXTCH,   0},
+        {OPN_CH_EXTCH,   1},
+        {OPN_CH_EXTCH,   2},
+        {OPN_CH_EXTCH,   3},
+        {OPN_CH_CSM,     0},
+        {OPN_CH_FM,      3},
+        {OPN_CH_FM,      4},
+        {OPN_CH_FM,      5},
+        {OPN_CH_PSG,     0},
+        {OPN_CH_PSG,     1},
+        {OPN_CH_PSG,     2},
+        {OPN_CH_PSG,     3},
+        {OPN_CH_ADPCM_A, 0},
+        {OPN_CH_ADPCM_A, 1},
+        {OPN_CH_ADPCM_A, 2},
+        {OPN_CH_ADPCM_A, 3},
+        {OPN_CH_ADPCM_A, 4},
+        {OPN_CH_ADPCM_A, 5},
+        {OPN_CH_ADPCM_B, 0}
       });
       if (isRender) {
         ((DivPlatformYM2608*)dispatch)->setCombo(eng->getConfInt("opnaCoreRender",1));

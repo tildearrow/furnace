@@ -3023,6 +3023,8 @@ unsigned int DivPlatformOPN::getMaxFreq(int ch) {
     case OPN_CH_EXTCH: // f-num/block
       return 0x3fff;
     case OPN_CH_PSG: // period
+      // envelope has greater range
+      if (chSubIndexes[ch]>=3) return 0xffff;
       return 0xfff;
     case OPN_CH_ADPCM_A: // no frequency setting
       return 0;
@@ -3226,6 +3228,8 @@ DivDispatchOscBuffer* DivPlatformOPN::getOscBuffer(int ch) {
       return oscBuf[2];
       break;
     case OPN_CH_PSG:
+      // the envelope channel lacks osc
+      if (chSubIndexes[ch]>=3) return NULL;
       return oscBufSSG[chSubIndexes[ch]];
       break;
     case OPN_CH_ADPCM_A:
