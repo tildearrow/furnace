@@ -171,11 +171,20 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0x05: PC Engine - 6 channels
 - 0x06: NES - 5 channels
 - 0x07: C64 (8580) - 3 channels
+- 0x10: YM2203 - 7 channels
+- 0x11: YM2608 - 17 channels
+- 0x12: YM2610 - 15 channels
+- 0x13: YM2610B - 17 channels
+- 0x14: YM2612 - 6 channels
+- 0x15: YM2203 extended - 11 channels
+- 0x16: YM2608 extended - 21 channels
+- 0x17: YM2610 extended - 19 channels
+- 0x18: YM2610B extended - 21 channels
+- 0x19: YM2612 extended - 10 channels
 - 0x47: C64 (6581) - 3 channels
 - 0x80: AY-3-8910 - 3 channels
 - 0x81: Amiga - 4 channels
 - 0x82: YM2151 - 8 channels
-- 0x83: YM2612 - 6 channels
 - 0x84: TIA - 2 channels
 - 0x85: VIC-20 - 4 channels
 - 0x86: PET - 1 channel
@@ -185,8 +194,6 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0x8a: FDS - 1 channel
 - 0x8b: MMC5 - 3 channels
 - 0x8c: Namco 163 - 8 channels
-- 0x8d: YM2203 - 6 channels
-- 0x8e: YM2608 - 16 channels
 - 0x8f: OPL (YM3526) - 9 channels
 - 0x90: OPL2 (YM3812) - 9 channels
 - 0x91: OPL3 (YMF262) - 18 channels
@@ -202,15 +209,11 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0x9b: SegaPCM - 16 channels
 - 0x9c: Virtual Boy - 6 channels
 - 0x9d: VRC7 - 6 channels
-- 0x9e: YM2610B - 16 channels
 - 0x9f: ZX Spectrum (beeper, SFX-like tildearrow engine) - 6 channels
-- 0xa0: YM2612 extended - 9 channels
 - 0xa1: Konami SCC - 5 channels
 - 0xa2: OPL drums (YM3526) - 11 channels
 - 0xa3: OPL2 drums (YM3812) - 11 channels
 - 0xa4: OPL3 drums (YMF262) - 20 channels
-- 0xa5: Neo Geo (YM2610) - 14 channels
-- 0xa6: Neo Geo extended (YM2610) - 17 channels
 - 0xa7: OPLL drums (YM2413) - 11 channels
 - 0xa8: Atari Lynx - 4 channels
 - 0xaa: MSM6295 - 4 channels
@@ -225,22 +228,13 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0xb3: Yamaha Y8950 drums - 12 channels
 - 0xb4: Konami SCC+ - 5 channels
 - 0xb5: tildearrow Sound Unit - 8 channels
-- 0xb6: YM2203 extended - 9 channels
-- 0xb7: YM2608 extended - 19 channels
 - 0xb8: YMZ280B - 8 channels
 - 0xb9: Namco WSG - 3 channels
 - 0xba: Namco C15 - 8 channels
 - 0xbb: Namco C30 - 8 channels
 - 0xbc: MSM5232 - 8 channels
-- 0xbd: YM2612 DualPCM extended - 11 channels
-- 0xbe: YM2612 DualPCM - 7 channels
 - 0xbf: T6W28 - 4 channels
 - 0xc0: PCM DAC - 1 channel
-- 0xc1: YM2612 CSM - 10 channels
-- 0xc2: Neo Geo CSM (YM2610) - 18 channels
-- 0xc3: YM2203 CSM - 10 channels
-- 0xc4: YM2608 CSM - 20 channels
-- 0xc5: YM2610B CSM - 20 channels
 - 0xc6: K007232 - 2 channels
 - 0xc7: GA20 - 4 channels
 - 0xc8: SM8521 - 3 channels
@@ -263,9 +257,6 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0xda: SCSP - 32 channels (UNAVAILABLE)
 - 0xdb: YMF271 (OPX) - 48 channels (UNAVAILABLE)
 - 0xdc: RF5C400 - 32 channels (UNAVAILABLE)
-- 0xdd: YM2612 XGM - 9 channels (UNAVAILABLE)
-- 0xde: YM2610B extended - 19 channels
-- 0xdf: YM2612 XGM extended - 13 channels (UNAVAILABLE)
 - 0xe0: QSound - 19 channels
 - 0xe1: PS1 - 24 channels (UNAVAILABLE)
 - 0xe2: C64 (6581) with PCM - 4 channels
@@ -312,6 +303,76 @@ these IDs will never be present in new song files (with the `INF2` info header).
   - convert to 0xa6 (YM2610 extended proper) and set channel count to 16
 - 0xa9: SegaPCM (for DefleMask compatibility) - 5 channels
   - convert to 0x9b (SegaPCM) and set channel count to 5
+
+the following chip/system IDs pertain to OPN family chips.
+after the OPN refactor, these have been superseded by new, flexible chip IDs with more channels.
+
+in most cases you'll have to move channels around and/or add new channels. the channel layout is described below.
+
+- 0x83: YM2612 (legacy) - 6 channels
+  - convert to 0x14 (YM2612) while preserving channel count
+- 0x8d: YM2203 (legacy) - 6 channels
+  - convert to 0x10 (YM2203) and remap as follows.
+  - **old**: `FM1 | FM2 | FM3 | PSG1 | PSG2 | PSG3 |         `
+  - **new**: `FM1 | FM2 | FM3 | PSG1 | PSG2 | PSG3 | EnvTimer`
+- 0x8e: YM2608 (legacy) - 16 channels
+  - convert to 0x11 (YM2608) and remap as follows.
+  - **old**: `FM1 | FM2 | FM3 | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 |          | BD | SD | TP | HH | TM | RM | PCM`
+  - **new**: `FM1 | FM2 | FM3 | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 | EnvTimer | BD | SD | TP | HH | TM | RM | PCM`
+- 0x9e: YM2610B (legacy) - 16 channels
+  - convert to 0x13 (YM2610B) and remap as follows.
+  - **old**: `FM1 | FM2 | FM3 | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | FM2 | FM3 | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
+- 0xa0: YM2612 extended (legacy) - 9 channels
+  - convert to 0x19 (YM2612 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6`
+- 0xa5: Neo Geo (YM2610) (legacy) - 14 channels
+  - convert to 0x12 (YM2610) and remap as follows.
+  - **old**: `FM1 | FM2 | FM3 | FM4 | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | FM2 | FM3 | FM4 | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
+- 0xa6: Neo Geo extended (YM2610) (legacy) - 17 channels
+  - convert to 0x17 (YM2610 extended) and remap as follows.
+  - **old**: `FM1 | OP1 | OP2 | OP3 | OP4 |     | FM3 | FM4 | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | OP1 | OP2 | OP3 | OP4 | CSM | FM3 | FM4 | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
+- 0xb6: YM2203 extended (legacy) - 9 channels
+  - convert to 0x15 (YM2203 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | PSG1 | PSG2 | PSG3 |         `
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | PSG1 | PSG2 | PSG3 | EnvTimer`
+- 0xb7: YM2608 extended (legacy) - 19 channels
+  - convert to 0x16 (YM2608 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 |          | BD | SD | TP | HH | TM | RM | B`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 | EnvTimer | BD | SD | TP | HH | TM | RM | B`
+- 0xbd: YM2612 DualPCM extended (legacy) - 11 channels
+  - convert to 0x14 (YM2612), set its channel count to 11 and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | PCM2 | CSM`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 | PCM2 |    `
+- 0xbe: YM2612 DualPCM (legacy) - 7 channels
+  - convert to 0x14 (YM2612) and set its channel count to 7.
+- 0xc1: YM2612 CSM (legacy) - 10 channels
+  - convert to 0x19 (YM2612 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | CSM`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 |    `
+- 0xc2: Neo Geo CSM (YM2610) (legacy) - 18 channels
+  - convert to 0x17 (YM2610 extended) and remap as follows.
+  - **old**: `FM1 | OP1 | OP2 | OP3 | OP4 |     | FM3 | FM4 | CSM | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | OP1 | OP2 | OP3 | OP4 | CSM | FM3 | FM4 |     | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
+- 0xc3: YM2203 CSM (legacy) - 10 channels
+  - convert to 0x15 (YM2203 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | PSG1 | PSG2 | PSG3 |         `
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | PSG1 | PSG2 | PSG3 | EnvTimer`
+- 0xc4: YM2608 CSM (legacy) - 20 channels
+  - convert to 0x16 (YM2608 extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | CSM | PSG1 | PSG2 | PSG3 |          | BD | SD | TP | HH | TM | RM | B`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 |     | PSG1 | PSG2 | PSG3 | EnvTimer | BD | SD | TP | HH | TM | RM | B`
+- 0xc5: YM2610B CSM (legacy) - 20 channels
+  - convert to 0x18 (YM2610B extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | CSM | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 |     | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
+- 0xde: YM2610B extended (legacy) - 19 channels
+  - convert to 0x18 (YM2610B extended) and remap as follows.
+  - **old**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 |     | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 |          | A1 | A2 | A3 | A4 | A5 | A6 | B`
+  - **new**: `FM1 | FM2 | OP1 | OP2 | OP3 | OP4 | CSM | FM4 | FM5 | FM6 | PSG1 | PSG2 | PSG3 | EnvTimer | A1 | A2 | A3 | A4 | A5 | A6 | B`
 
 ## song elements
 

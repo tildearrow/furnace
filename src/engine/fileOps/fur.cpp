@@ -1121,6 +1121,12 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
         unsigned char sysID=reader.readC();
         ds.system[i]=systemFromFileFur(sysID);
         ds.systemChans[i]=getChannelCount(ds.system[i]);
+
+        // <261 AY didn't have envelope channel
+        if (ds.version<261 && ds.system[i]==DIV_SYSTEM_AY8910) {
+          ds.systemChans[i]=3;
+        }
+
         logD("- %d: %.2x (%s, %d channels)",i,sysID,getSystemName(ds.system[i]),ds.systemChans[i]);
         if (sysID!=0 && systemToFileFur(ds.system[i])==0) {
           logE("unrecognized system ID %.2x",sysID);
@@ -1206,6 +1212,16 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
       }
 
       ds.initDefaultSystemChans();
+
+      // <261 AY didn't have envelope channel
+      if (ds.version<261) {
+        for (int i=0; i<ds.systemLen; i++) {
+          if (ds.system[i]==DIV_SYSTEM_AY8910) {
+            ds.systemChans[i]=3;
+          }
+        }
+      }
+
       ds.chans=tchans;
 
       // flatten 5-channel SegaPCM and Neo Geo CD

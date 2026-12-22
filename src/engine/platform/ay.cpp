@@ -681,6 +681,8 @@ void DivPlatformAY8910::tick(bool sysTick) {
 }
 
 int DivPlatformAY8910::dispatch(DivCommand c) {
+  // temporary accommodation until envelope channel is up and working.
+  if (c.chan>=3) return 0;
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
       DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_AY);

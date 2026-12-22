@@ -1183,6 +1183,7 @@ bool DivEngine::loadDMF(unsigned char* file, size_t len) {
     ds.initDefaultSystemChans();
 
     // flatten 5-channel SegaPCM and Neo Geo CD
+    // also set AY channel count to 3
     for (int i=0; i<ds.systemLen; i++) {
       if (ds.system[i]==DIV_SYSTEM_SEGAPCM_COMPAT) {
         ds.system[i]=DIV_SYSTEM_SEGAPCM;
@@ -1190,6 +1191,8 @@ bool DivEngine::loadDMF(unsigned char* file, size_t len) {
         ds.system[i]=DIV_SYSTEM_YM2610_FULL;
       } else if (ds.system[i]==DIV_SYSTEM_YM2610_CRAP_EXT) {
         ds.system[i]=DIV_SYSTEM_YM2610_FULL_EXT;
+      } else if (ds.system[i]==DIV_SYSTEM_AY8910) {
+        ds.systemChans[i]=3;
       }
     }
 
