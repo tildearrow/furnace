@@ -12,3 +12,4 @@ emu2413 refers to the following documents. The author would like to thank all th
 - [VRC7 presets](https://siliconpr0n.org/archive/doku.php?id=vendor:yamaha:opl2#opll_vrc7_patch_format) by Nuke.YKT
 - YMF281B presets by Chabin
 - [plgDavid's YMF281 ROM patches](https://github.com/plgDavid/misc/wiki/Copyright-free-OPLL(x)-ROM-patches) 
+- [YM2420 register map](https://github.com/opooly14/ym2420-register-map) by opooly14
