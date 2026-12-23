@@ -292,7 +292,7 @@ these IDs will never be present in new song files (with the `INF2` info header).
   - flatten to 0x82 (YM2151) + 0x9b (SegaPCM)
   - channel count of the latter shall be 5!
 - 0x09: Neo Geo CD (YM2610) - 13 channels
-  - convert to 0xa5 (YM2610 proper) and set channel count to 13
+  - convert to 0xa5 (YM2610 proper) and set channel count to 13. then proceed with OPN chip conversion.
 - 0x42: Genesis extended - 13 channels (compound!)
   - flatten to 0xa0 (YM2612 extended) + 0x03 (SN76489/Sega PSG)
 - 0x43: SMS (SN76489) + OPLL (YM2413) - 13 channels (compound!)
@@ -300,7 +300,7 @@ these IDs will never be present in new song files (with the `INF2` info header).
 - 0x46: NES + VRC7 - 11 channels (compound!)
   - flatten to 0x06 (NES) + 0x9d (VRC7)
 - 0x49: Neo Geo CD extended - 16 channels
-  - convert to 0xa6 (YM2610 extended proper) and set channel count to 16
+  - convert to 0xa6 (YM2610 extended proper) and set channel count to 16. then proceed with OPN chip conversion.
 - 0xa9: SegaPCM (for DefleMask compatibility) - 5 channels
   - convert to 0x9b (SegaPCM) and set channel count to 5
 

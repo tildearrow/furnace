@@ -710,6 +710,51 @@ void DivEngine::swapChannels(int src, int dest) {
   curSubSong->chanColor[dest]=prevChanColor;
 }
 
+void DivEngine::swapChannelsAll(int src, int dest) {
+  logV("swapping channel %d with %d on all subsongs",src,dest);
+  if (src==dest) {
+    logV("not swapping channels because it's the same channel!");
+    return;
+  }
+
+  for (DivSubSong* subSong: song.subsong) {
+    for (int i=0; i<DIV_MAX_PATTERNS; i++) {
+      subSong->orders.ord[dest][i]^=subSong->orders.ord[src][i];
+      subSong->orders.ord[src][i]^=subSong->orders.ord[dest][i];
+      subSong->orders.ord[dest][i]^=subSong->orders.ord[src][i];
+  
+      DivPattern* prev=subSong->pat[src].data[i];
+      subSong->pat[src].data[i]=subSong->pat[dest].data[i];
+      subSong->pat[dest].data[i]=prev;
+    }
+  
+    subSong->pat[src].effectCols^=subSong->pat[dest].effectCols;
+    subSong->pat[dest].effectCols^=subSong->pat[src].effectCols;
+    subSong->pat[src].effectCols^=subSong->pat[dest].effectCols;
+  
+    String prevChanName=subSong->chanName[src];
+    String prevChanShortName=subSong->chanShortName[src];
+    bool prevChanShow=subSong->chanShow[src];
+    bool prevChanShowChanOsc=subSong->chanShowChanOsc[src];
+    unsigned char prevChanCollapse=subSong->chanCollapse[src];
+    unsigned int prevChanColor=subSong->chanColor[src];
+  
+    subSong->chanName[src]=subSong->chanName[dest];
+    subSong->chanShortName[src]=subSong->chanShortName[dest];
+    subSong->chanShow[src]=subSong->chanShow[dest];
+    subSong->chanShowChanOsc[src]=subSong->chanShowChanOsc[dest];
+    subSong->chanCollapse[src]=subSong->chanCollapse[dest];
+    subSong->chanColor[src]=subSong->chanColor[dest];
+  
+    subSong->chanName[dest]=prevChanName;
+    subSong->chanShortName[dest]=prevChanShortName;
+    subSong->chanShow[dest]=prevChanShow;
+    subSong->chanShowChanOsc[dest]=prevChanShowChanOsc;
+    subSong->chanCollapse[dest]=prevChanCollapse;
+    subSong->chanColor[dest]=prevChanColor;
+  }
+}
+
 void DivEngine::stompChannel(int ch) {
   logV("stomping channel %d",ch);
   for (int i=0; i<DIV_MAX_PATTERNS; i++) {

@@ -215,8 +215,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
     int globalADPCMAVolume;
 
     // channel definitions
-    OPNChannelType chTypes[20];
-    signed char chSubIndexes[20];
+    OPNChannelType chTypes[32];
+    signed char chSubIndexes[32];
 
     int maxFMChan, chanNum;
 

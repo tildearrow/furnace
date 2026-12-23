@@ -2484,6 +2484,10 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
         addWarning("Furnace no longer supports legacy sample mode. your song has been converted.");
       }
     }
+    // legacy chip ID conversion
+    if (!upgradeSong()) {
+      addWarning("some chips could not be converted!\nthis happens when conversion would exceed the channel limit or when the chip has an irregular channel count.\nplease fix your song manually.");
+    }
     saveLock.unlock();
     BUSY_END;
     if (active) {

@@ -21,16 +21,19 @@
 
 #include "engine.h"
 
-bool DivEngine::upgradeSystem(int index, DivSystem which, int newChanCount) {
-  const DivSysDef* sysDef=getSystemDef(song.system[i]);
+bool DivEngine::upgradeSystem(int index, DivSystem which, int newChanCount, bool specialCaseForNeoGeoCD) {
+  const DivSysDef* sysDef=getSystemDef(song.system[index]);
   if (sysDef==NULL) return true;
 
   // if the channel count isn't nominal, don't touch the channel count
-  if (song.systemChans[index]!=sysDef->chans) {
+  if (song.systemChans[index]!=sysDef->channels && (!specialCaseForNeoGeoCD || song.systemChans[index]!=sysDef->channels-1)) {
     song.system[index]=which;
     // move on - we don't have to move channels around
-    return true;
+    // however tell the caller that one chip needs attention
+    return false;
   }
+
+  logV("upgrading chip %d (%s) to %s with %d channels...",index,sysDef->name,getSystemName(which),newChanCount);
 
   if (song.chans-song.systemChans[index]+newChanCount>DIV_MAX_CHANS) {
     // if we're about to exceed the channel limit, replace the chip with Dummy System and leave the channel count untouched.
@@ -71,20 +74,177 @@ bool DivEngine::upgradeSong() {
   }
 
   // upgrade legacy chips
+  int firstChan=0;
   for (int i=0; i<song.systemLen; i++) {
-    switch (system[i]) {
+    switch (song.system[i]) {
       case DIV_SYSTEM_YM2612:
       case DIV_SYSTEM_YM2612_DUALPCM:
         // these two do not require any special procedure.
         song.system[i]=DIV_SYSTEM_YM2612_NEW;
         break;
+      case DIV_SYSTEM_YM2612_EXT:
+      case DIV_SYSTEM_YM2612_CSM:
+        // add CSM channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2612_EXT_NEW,10)) {
+          success=false;
+          break;
+        }
+        for (int j=8; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2612_DUALPCM_EXT:
+        // move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2612_EXT_NEW,11)) {
+          success=false;
+          break;
+        }
+        for (int j=9; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
       case DIV_SYSTEM_YM2203:
         // add envelope channel
         if (!upgradeSystem(i,DIV_SYSTEM_YM2203_NEW,7)) success=false;
         break;
+      case DIV_SYSTEM_YM2203_EXT:
+        // add envelope and CSM channels, then move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2203_EXT_NEW,10)) {
+          success=false;
+          break;
+        }
+        for (int j=8; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2203_CSM:
+        // add envelope and CSM channels
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2203_EXT_NEW,10)) success=false;
+        break;
+      case DIV_SYSTEM_YM2608:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2608_NEW,17)) {
+          success=false;
+          break;
+        }
+        for (int j=15; j>=9; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2608_EXT:
+        // add envelope and CSM channels, then move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2608_EXT_NEW,21)) {
+          success=false;
+          break;
+        }
+        // RSS/ADPCM
+        for (int j=18; j>=12; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+2);
+        }
+        // SSG
+        for (int j=11; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2608_CSM:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2608_EXT_NEW,21)) {
+          success=false;
+          break;
+        }
+        // RSS/ADPCM
+        for (int j=19; j>=13; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        // FM
+        for (int j=9; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610_FULL:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610_NEW,15,true)) {
+          success=false;
+          break;
+        }
+        for (int j=13; j>=7; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610_FULL_EXT:
+        // add envelope and CSM channels, then move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610_EXT_NEW,19,true)) {
+          success=false;
+          break;
+        }
+        // ADPCM
+        for (int j=16; j>=10; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+2);
+        }
+        // SSG
+        for (int j=9; j>=5; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610_CSM:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610_EXT_NEW,19)) {
+          success=false;
+          break;
+        }
+        // ADPCM
+        for (int j=17; j>=11; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        // FM
+        for (int j=6; j>=5; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610B:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610B_NEW,17)) {
+          success=false;
+          break;
+        }
+        for (int j=15; j>=9; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610B_EXT:
+        // add envelope and CSM channels, then move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610B_EXT_NEW,21)) {
+          success=false;
+          break;
+        }
+        // ADPCM
+        for (int j=18; j>=12; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+2);
+        }
+        // SSG
+        for (int j=11; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
+      case DIV_SYSTEM_YM2610B_CSM:
+        // add envelope channel and move things around
+        if (!upgradeSystem(i,DIV_SYSTEM_YM2610B_EXT_NEW,21)) {
+          success=false;
+          break;
+        }
+        // ADPCM
+        for (int j=19; j>=13; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        // FM
+        for (int j=9; j>=6; j--) {
+          swapChannelsAll(firstChan+j,firstChan+j+1);
+        }
+        break;
       default: // no upgrade necessary
         break;
     }
+    firstChan+=song.systemChans[i];
   }
 
   return success;

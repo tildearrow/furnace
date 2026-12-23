@@ -1209,6 +1209,10 @@ bool DivEngine::loadDMF(unsigned char* file, size_t len) {
     changeSong(0);
     // always convert to normal sample mode (I have no idea how will I do export)
     convertLegacySampleMode();
+    // Neo Geo conversion
+    if (!upgradeSong()) {
+      addWarning("some chips could not be converted!\nthis happens when conversion would exceed the channel limit or when the chip has an irregular channel count.\nplease fix your song manually.");
+    }
     saveLock.unlock();
     BUSY_END;
     if (active) {

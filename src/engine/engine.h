@@ -1204,6 +1204,12 @@ class DivEngine {
    */
   void swapChannels(int src, int dest);
   /**
+   * swap the contents of two channels on all sub-songs.
+   * @param src the first channel.
+   * @param dest the second channel.
+   */
+  void swapChannelsAll(int src, int dest);
+  /**
    * destroy the contents of a channel.
    * @param ch the channel to wipe.
    */
@@ -1241,7 +1247,7 @@ class DivEngine {
    * this is similar to changeSystem() but doesn't re-initialize dispatch.
    * internal function - do not use!
    */
-  bool upgradeSystem(int index, DivSystem which);
+  bool upgradeSystem(int index, DivSystem which, int newChanCount, bool specialCaseForNeoGeoCD=false);
 
   /**
    * upgrade legacy chip IDs to new ones.
