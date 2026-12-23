@@ -1237,6 +1237,21 @@ class DivEngine {
   bool convertLegacySampleMode();
 
   /**
+   * upgrade a legacy chip ID.
+   * this is similar to changeSystem() but doesn't re-initialize dispatch.
+   * internal function - do not use!
+   */
+  bool upgradeSystem(int index, DivSystem which);
+
+  /**
+   * upgrade legacy chip IDs to new ones.
+   * moves channel data around to compensate as well.
+   * internal function - do not use!
+   * @return whether the upgrade was successful. it may fail if the channel limit were to be exceeded.
+   */
+  bool upgradeSong();
+
+  /**
    * swap two chips.
    * @param src the first chip.
    * @param dest the second chip.
