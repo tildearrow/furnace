@@ -3171,15 +3171,15 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
             } else {
               showError(e->getLastError());
             }
-          }
-        } else {
-          systemChans=sysDef->channels;
-          altered=true;
-
-          if (type==DIV_SYSTEM_N163) {
-            e->lockSave([&]() {
-              flags.set("channels",systemChans-1);
-            });
+          } else {
+            systemChans=sysDef->channels;
+            altered=true;
+  
+            if (type==DIV_SYSTEM_N163) {
+              e->lockSave([&]() {
+                flags.set("channels",systemChans-1);
+              });
+            }
           }
         }
       }
