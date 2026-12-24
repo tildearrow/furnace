@@ -1061,6 +1061,127 @@ void DivEngine::registerSystems() {
     DivChanDefFunc()
   );
 
+  sysDefs[DIV_SYSTEM_YM2612]=new DivSysDef(
+    _("Yamaha YM2612 (OPN2)"), NULL, 0x83, 0, 6, 6, 6,
+    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2203]=new DivSysDef(
+    _("Yamaha YM2203 (OPN)"), NULL, 0x8d, 0, 6, 6, 6,
+    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2203_EXT]=new DivSysDef(
+    _("Yamaha YM2203 (OPN) Extended Channel 3"), NULL, 0xb6, 0, 9, 9, 9,
+    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2203_CSM]=new DivSysDef(
+    _("Yamaha YM2203 (OPN) CSM"), NULL, 0xc3, 0, 10, 10, 10,
+    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2608]=new DivSysDef(
+    _("Yamaha YM2608 (OPNA)"), NULL, 0x8e, 0, 16, 16, 16,
+    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2608_EXT]=new DivSysDef(
+    _("Yamaha YM2608 (OPNA) Extended Channel 3"), NULL, 0xb7, 0, 19, 19, 19,
+    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2608_CSM]=new DivSysDef(
+    _("Yamaha YM2608 (OPNA) CSM"), NULL, 0xc4, 0, 20, 20, 20,
+    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2610B]=new DivSysDef(
+    _("Yamaha YM2610B (OPNB2)"), NULL, 0x9e, 0, 16, 16, 16,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+
+  sysDefs[DIV_SYSTEM_YM2612_EXT]=new DivSysDef(
+    _("Yamaha YM2612 (OPN2) Extended Channel 3"), NULL, 0xa0, 0, 9, 9, 9,
+    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2612_CSM]=new DivSysDef(
+    _("Yamaha YM2612 (OPN2) CSM"), NULL, 0xc1, 0, 10, 10, 10,
+    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2610_FULL]=new DivSysDef(
+    _("Yamaha YM2610 (OPNB)"), NULL, 0xa5, 0, 14, 14, 14,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+
+  sysDefs[DIV_SYSTEM_YM2610_FULL_EXT]=new DivSysDef(
+    _("Yamaha YM2610 (OPNB) Extended Channel 2"), NULL, 0xa6, 0, 17, 17, 17,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2610_CSM]=new DivSysDef(
+    _("Yamaha YM2610 (OPNB) CSM"), NULL, 0xc2, 0, 18, 18, 18,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2610B_EXT]=new DivSysDef(
+    _("Yamaha YM2610B (OPNB2) Extended Channel 3"), NULL, 0xde, 0, 19, 19, 19,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2610B_CSM]=new DivSysDef(
+    _("Yamaha YM2610B (OPNB2) CSM"), NULL, 0xc5, 0, 20, 20, 20,
+    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2612_DUALPCM]=new DivSysDef(
+    _("Yamaha YM2612 (OPN2) with DualPCM"), NULL, 0xbe, 0, 7, 7, 7,
+    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
+  sysDefs[DIV_SYSTEM_YM2612_DUALPCM_EXT]=new DivSysDef(
+    _("Yamaha YM2612 (OPN2) Extended Channel 3 with DualPCM and CSM"), NULL, 0xbd, 0, 11, 11, 11,
+    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
+    "<LEGACY SYSTEM!>",
+    DivChanDefFunc()
+  );
+
   sysDefs[DIV_SYSTEM_AY8910]=new DivSysDef(
     _("AY-3-8910"), NULL, 0x80, 0, 4, 4, 4,
     false, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
@@ -1097,23 +1218,6 @@ void DivEngine::registerSystems() {
     fmEffectHandlerMap,
     fmOPMPostEffectHandlerMap,
     fmOPMTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2612]=new DivSysDef(
-    _("Yamaha YM2612 (OPN2) LEGACY!"), NULL, 0x83, 0, 6, 6, 6,
-    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("this chip is mostly known for being in the Sega Genesis (but it also was on the FM Towns computer)."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1"), "F1", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 2"), "F2", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 3"), "F3", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 4"), "F4", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 5"), "F5", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 6"), "F6", DIV_CH_FM, DIV_INS_FM, DIV_INS_AMIGA),
-    }),
-    fmOPN2EffectHandlerMap,
-    fmOPN2PostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
   );
 
   sysDefs[DIV_SYSTEM_YM2612_NEW]=new DivSysDef(
@@ -1339,23 +1443,6 @@ void DivEngine::registerSystems() {
     }
   );
 
-  sysDefs[DIV_SYSTEM_YM2203]=new DivSysDef(
-    _("Yamaha YM2203 (OPN) LEGACY!"), NULL, 0x8d, 0, 6, 6, 6,
-    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("cost-reduced version of the OPM with a different register layout and no stereo...\n...but it has a built-in AY-3-8910! (actually an YM2149)"),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1") , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2") , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3") , "F3", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("PSG 1"), "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2"), "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3"), "S3", DIV_CH_PULSE, DIV_INS_AY)
-    }),
-    fmEffectHandlerMap,
-    fmOPNPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
   sysDefs[DIV_SYSTEM_YM2203_NEW]=new DivSysDef(
     _("Yamaha YM2203 (OPN)"), NULL, 0x10, 0, 7, 7, 7,
     true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
@@ -1371,48 +1458,6 @@ void DivEngine::registerSystems() {
     }),
     fmEffectHandlerMap,
     fmOPNPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2203_EXT]=new DivSysDef(
-    _("Yamaha YM2203 (OPN) Extended Channel 3 LEGACY!"), NULL, 0xb6, 0, 9, 9, 9,
-    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("cost-reduced version of the OPM with a different register layout and no stereo...\n...but it has a built-in AY-3-8910! (actually an YM2149)\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")    , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")    , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1"), "O1", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2"), "O2", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3"), "O3", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4"), "O4", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("PSG 1")   , "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")   , "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")   , "S3", DIV_CH_PULSE, DIV_INS_AY)
-    }),
-    fmOPNPostEffectHandlerMap,
-    fmExtChEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2203_CSM]=new DivSysDef(
-    _("Yamaha YM2203 (OPN) CSM LEGACY!"), NULL, 0xc3, 0, 10, 10, 10,
-    true, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("cost-reduced version of the OPM with a different register layout and no stereo...\n...but it has a built-in AY-3-8910! (actually an YM2149)\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."
-    "\nthis one includes CSM mode control for special effects on Channel 3."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1") , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2") , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3") , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4") , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("CSM Timer"), "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME),
-      DivChanDef(_("PSG 1")    , "S1" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3" , DIV_CH_PULSE, DIV_INS_AY)
-    }),
-    fmOPNPostEffectHandlerMap,
-    fmExtChEffectHandlerMap,
     fmOPNTestPostEffectHandlerMap
   );
 
@@ -1435,33 +1480,6 @@ void DivEngine::registerSystems() {
     }),
     fmOPNPostEffectHandlerMap,
     fmExtChEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2608]=new DivSysDef(
-    _("Yamaha YM2608 (OPNA) LEGACY!"), NULL, 0x8e, 0, 16, 16, 16,
-    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("OPN but twice the FM channels, stereo makes a come-back and has rhythm and ADPCM channels."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")    , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")    , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3")    , "F3", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 4")    , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")    , "F5", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")    , "F6", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("Square 1"), "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 2"), "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 3"), "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Kick")    , "BD", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Snare")   , "SD", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Top")     , "TP", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("HiHat")   , "HH", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Tom")     , "TM", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Rim")     , "RM", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("ADPCM")   , "P" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmEffectHandlerMap,
-    fmOPNAPostEffectHandlerMap,
     fmOPNTestPostEffectHandlerMap
   );
 
@@ -1490,68 +1508,6 @@ void DivEngine::registerSystems() {
     }),
     fmEffectHandlerMap,
     fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2608_EXT]=new DivSysDef(
-    _("Yamaha YM2608 (OPNA) Extended Channel 3 LEGACY!"), NULL, 0xb7, 0, 19, 19, 19,
-    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("OPN but twice the FM channels, stereo makes a come-back and has rhythm and ADPCM channels.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")    , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")    , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1"), "O1", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2"), "O2", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3"), "O3", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4"), "O4", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")    , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")    , "F5", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")    , "F6", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("Square 1"), "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 2"), "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 3"), "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Kick")    , "BD", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Snare")   , "SD", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Top")     , "TP", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("HiHat")   , "HH", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Tom")     , "TM", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Rim")     , "RM", DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("ADPCM")   , "P" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmExtChEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2608_CSM]=new DivSysDef(
-    _("Yamaha YM2608 (OPNA) CSM LEGACY!"), NULL, 0xc4, 0, 20, 20, 20,
-    true, true, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("OPN but twice the FM channels, stereo makes a come-back and has rhythm and ADPCM channels.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies.\n"
-    "this one includes CSM mode control for special effects on Channel 3."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1") , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2") , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3") , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4") , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")     , "F5" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")     , "F6" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("CSM Timer"), "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME),
-      DivChanDef(_("Square 1") , "S1" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 2") , "S2" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Square 3") , "S3" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("Kick")     , "BD" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Snare")    , "SD" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Top")      , "TP" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("HiHat")    , "HH" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Tom")      , "TM" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("Rim")      , "RM" , DIV_CH_NOISE, DIV_INS_ADPCMA),
-      DivChanDef(_("ADPCM")    , "P"  , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmExtChEffectHandlerMap,
     fmOPNTestPostEffectHandlerMap
   );
 
@@ -1764,33 +1720,6 @@ void DivEngine::registerSystems() {
     fmOPLLPostEffectHandlerMap
   );
 
-  sysDefs[DIV_SYSTEM_YM2610B]=new DivSysDef(
-    _("Yamaha YM2610B (OPNB2) LEGACY!"), NULL, 0x9e, 0, 16, 16, 16,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("so Taito asked Yamaha if they could get the two missing FM channels back, and Yamaha gladly provided them with this chip."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3")     , "F3", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")     , "F5", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")     , "F6", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("PSG 1")    , "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmEffectHandlerMap,
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
   sysDefs[DIV_SYSTEM_YM2610B_NEW]=new DivSysDef(
     _("Yamaha YM2610B (OPNB2)"), NULL, 0x13, 0, 17, 17, 17,
     true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
@@ -1828,48 +1757,6 @@ void DivEngine::registerSystems() {
       {0x12, {DIV_CMD_STD_NOISE_MODE, _("12xx: Set pulse width")}},
       {0x17, {DIV_CMD_SAMPLE_MODE, _("17xx: Trigger overlay drum")}},
     }
-  );
-
-  sysDefs[DIV_SYSTEM_YM2612_EXT]=new DivSysDef(
-    _("Yamaha YM2612 (OPN2) Extended Channel 3 LEGACY!"), NULL, 0xa0, 0, 9, 9, 9,
-    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("this chip is mostly known for being in the Sega Genesis (but it also was on the FM Towns computer).\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")    , "F1", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 2")    , "F2", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1"), "O1", DIV_CH_OP, DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2"), "O2", DIV_CH_OP, DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3"), "O3", DIV_CH_OP, DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4"), "O4", DIV_CH_OP, DIV_INS_FM),
-      DivChanDef(_("FM 4")    , "F4", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 5")    , "F5", DIV_CH_FM, DIV_INS_FM),
-      DivChanDef(_("FM 6")    , "F6", DIV_CH_FM, DIV_INS_FM, DIV_INS_AMIGA)
-    }),
-    fmOPN2EffectHandlerMap,
-    fmOPN2PostEffectHandlerMap,
-//    fmOPN2TestPostEffectHandlerMap,
-    fmExtChEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2612_CSM]=new DivSysDef(
-    _("Yamaha YM2612 (OPN2) CSM LEGACY!"), NULL, 0xc1, 0, 10, 10, 10,
-    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("this chip is mostly known for being in the Sega Genesis (but it also was on the FM Towns computer).\nthis one includes CSM mode control for special effects on Channel 3."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1") , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2") , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3") , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4") , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")     , "F5" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")     , "F6" , DIV_CH_FM   , DIV_INS_FM, DIV_INS_AMIGA),
-      DivChanDef(_("CSM Timer"), "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME)
-    }),
-    fmOPN2EffectHandlerMap,
-    fmOPN2PostEffectHandlerMap,
-    fmExtChEffectHandlerMap
   );
 
   sysDefs[DIV_SYSTEM_YM2612_EXT_NEW]=new DivSysDef(
@@ -1997,31 +1884,6 @@ void DivEngine::registerSystems() {
     fmOPLPostEffectHandlerMap
   );
 
-  sysDefs[DIV_SYSTEM_YM2610_FULL]=new DivSysDef(
-    _("Yamaha YM2610 (OPNB) LEGACY!"), NULL, 0xa5, 0, 14, 14, 14,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("this chip was used in SNK's Neo Geo arcade board and video game console.\nit's like OPNA but the rhythm channels are ADPCM channels and two FM channels went missing."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3")     , "F3", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("PSG 1")    , "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmEffectHandlerMap,
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap
-  );
-
   sysDefs[DIV_SYSTEM_YM2610_NEW]=new DivSysDef(
     _("Yamaha YM2610 (OPNB)"), NULL, 0x12, 0, 15, 15, 15,
     true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
@@ -2046,63 +1908,6 @@ void DivEngine::registerSystems() {
     fmEffectHandlerMap,
     fmOPNAPostEffectHandlerMap,
     fmOPNTestPostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2610_FULL_EXT]=new DivSysDef(
-    _("Yamaha YM2610 (OPNB) Extended Channel 2 LEGACY!"), NULL, 0xa6, 0, 17, 17, 17,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("this chip was used in SNK's Neo Geo arcade board and video game console.\nit's like OPNA but the rhythm channels are ADPCM channels and two FM channels went missing.\nthis one is in Extended Channel mode, which turns the second FM channel into four operators with independent notes/frequencies."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP1") , "O1", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP2") , "O2", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP3") , "O3", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP4") , "O4", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3")     , "F3", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("PSG 1")    , "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap,
-    fmExtChEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2610_CSM]=new DivSysDef(
-    _("Yamaha YM2610 (OPNB) CSM LEGACY!"), NULL, 0xc2, 0, 18, 18, 18,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("this chip was used in SNK's Neo Geo arcade board and video game console.\nit's like OPNA but the rhythm channels are ADPCM channels and two FM channels went missing.\nthis one includes CSM mode control for special effects on Channel 2."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP1") , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP2") , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP3") , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 2 OP4") , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3")     , "F3" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("CSM Timer"), "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME),
-      DivChanDef(_("PSG 1")    , "S1" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B"  , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap,
-    fmExtChEffectHandlerMap
   );
 
   sysDefs[DIV_SYSTEM_YM2610_EXT_NEW]=new DivSysDef(
@@ -2237,68 +2042,6 @@ void DivEngine::registerSystems() {
       {0x20, {DIV_CMD_WAVE, _("20xx: Set waveform")}},
       {0x22, {DIV_CMD_STD_NOISE_MODE, _("22xx: Set duty cycle (0 to 3F)")}},
     }
-  );
-
-  sysDefs[DIV_SYSTEM_YM2610B_EXT]=new DivSysDef(
-    _("Yamaha YM2610B (OPNB2) Extended Channel 3 LEGACY!"), NULL, 0xde, 0, 19, 19, 19,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("so Taito asked Yamaha if they could get the two missing FM channels back, and Yamaha gladly provided them with this chip.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1") , "O1", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2") , "O2", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3") , "O3", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4") , "O4", DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")     , "F5", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")     , "F6", DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("PSG 1")    , "S1", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3", DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6", DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B" , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap,
-    fmExtChEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2610B_CSM]=new DivSysDef(
-    _("Yamaha YM2610B (OPNB2) CSM LEGACY!"), NULL, 0xc5, 0, 20, 20, 20,
-    true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0,
-    _("so Taito asked Yamaha if they could get the two missing FM channels back, and Yamaha gladly provided them with this chip.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."
-    "\nthis one includes CSM mode control for special effects on Channel 3."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")     , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")     , "F2" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1") , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2") , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3") , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4") , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")     , "F4" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")     , "F5" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6")     , "F6" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("CSM Timer"), "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME),
-      DivChanDef(_("PSG 1")    , "S1" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 2")    , "S2" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("PSG 3")    , "S3" , DIV_CH_PULSE, DIV_INS_AY),
-      DivChanDef(_("ADPCM-A 1"), "P1" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 2"), "P2" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 3"), "P3" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 4"), "P4" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 5"), "P5" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-A 6"), "P6" , DIV_CH_PCM  , DIV_INS_ADPCMA, DIV_INS_AMIGA),
-      DivChanDef(_("ADPCM-B")  , "B"  , DIV_CH_PCM  , DIV_INS_ADPCMB, DIV_INS_AMIGA)
-    }),
-    fmOPNAPostEffectHandlerMap,
-    fmOPNTestPostEffectHandlerMap,
-    fmExtChEffectHandlerMap
   );
 
   sysDefs[DIV_SYSTEM_YM2610B_EXT_NEW]=new DivSysDef(
@@ -2676,45 +2419,6 @@ void DivEngine::registerSystems() {
       {0x12, {DIV_CMD_FM_AR, _("12xx: Set group attack (0 to 5)")}},
       {0x13, {DIV_CMD_FM_DR, _("13xx: Set group decay (0 to 11)")}}
     }
-  );
-
-  sysDefs[DIV_SYSTEM_YM2612_DUALPCM]=new DivSysDef(
-    _("Yamaha YM2612 (OPN2) with DualPCM LEGACY!"), NULL, 0xbe, 0, 7, 7, 7,
-    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("this chip is mostly known for being in the Sega Genesis (but it also was on the FM Towns computer).\nthis system uses software mixing to provide two sample channels."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")      , "F1", DIV_CH_FM , DIV_INS_FM),
-      DivChanDef(_("FM 2")      , "F2", DIV_CH_FM , DIV_INS_FM),
-      DivChanDef(_("FM 3")      , "F3", DIV_CH_FM , DIV_INS_FM),
-      DivChanDef(_("FM 4")      , "F4", DIV_CH_FM , DIV_INS_FM),
-      DivChanDef(_("FM 5")      , "F5", DIV_CH_FM , DIV_INS_FM),
-      DivChanDef(_("FM 6/PCM 1"), "P1", DIV_CH_PCM, DIV_INS_FM, DIV_INS_AMIGA),
-      DivChanDef(_("PCM 2")     , "P2", DIV_CH_PCM, DIV_INS_AMIGA)
-    }),
-    fmOPN2EffectHandlerMap,
-    fmOPN2PostEffectHandlerMap
-  );
-
-  sysDefs[DIV_SYSTEM_YM2612_DUALPCM_EXT]=new DivSysDef(
-    _("Yamaha YM2612 (OPN2) Extended Channel 3 with DualPCM and CSM LEGACY!"), NULL, 0xbd, 0, 11, 11, 11,
-    true, false, 0x150, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0,
-    _("this chip is mostly known for being in the Sega Genesis (but it also was on the FM Towns computer).\nthis system uses software mixing to provide two sample channels.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies.\nthis one includes CSM mode control for special effects on Channel 3."),
-    DivChanDefFunc({
-      DivChanDef(_("FM 1")      , "F1" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 2")      , "F2" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP1")  , "O1" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP2")  , "O2" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP3")  , "O3" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 3 OP4")  , "O4" , DIV_CH_OP   , DIV_INS_FM),
-      DivChanDef(_("FM 4")      , "F4" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 5")      , "F5" , DIV_CH_FM   , DIV_INS_FM),
-      DivChanDef(_("FM 6/PCM 1"), "P1" , DIV_CH_PCM  , DIV_INS_FM, DIV_INS_AMIGA),
-      DivChanDef(_("PCM 2")     , "P2" , DIV_CH_PCM  , DIV_INS_AMIGA),
-      DivChanDef(_("CSM Timer") , "CSM", DIV_CH_TIMER, DIV_INS_FM, DIV_INS_NULL, DIV_CHFLAG_AUXILIARY|DIV_CHFLAG_NO_VOLUME)
-    }),
-    fmOPN2EffectHandlerMap,
-    fmOPN2PostEffectHandlerMap,
-    fmExtChEffectHandlerMap
   );
 
   sysDefs[DIV_SYSTEM_T6W28]=new DivSysDef(
