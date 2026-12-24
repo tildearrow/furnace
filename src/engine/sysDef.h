@@ -297,4 +297,15 @@ enum DivSystem {
   DIV_SYSTEM_MAX
 };
 
+struct DivSysUpgradePath {
+  DivSystem newSys;
+  int newSysChans;
+  DivSysUpgradePath(DivSystem ns, int nsc):
+    newSys(ns),
+    newSysChans(nsc) {}
+  DivSysUpgradePath():
+    newSys(DIV_SYSTEM_NULL),
+    newSysChans(0) {}
+};
+
 #endif

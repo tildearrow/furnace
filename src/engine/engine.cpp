@@ -529,7 +529,13 @@ void DivEngine::initSongWithDesc(const char* description, bool inBase64, bool ol
     if (song.system[index]==DIV_SYSTEM_NULL) {
       break;
     }
-    song.systemChans[index]=c.getInt(fmt::sprintf("chans%d",index),getChannelCount(song.system[index]));
+    DivSysUpgradePath newSys=getSystemUpgradePath(song.system[index]);
+    if (newSys.newSys!=DIV_SYSTEM_NULL) {
+      song.system[index]=newSys.newSys;
+      song.systemChans[index]=newSys.newSysChans;
+    } else {
+      song.systemChans[index]=c.getInt(fmt::sprintf("chans%d",index),getChannelCount(song.system[index]));
+    }
     chanCount+=song.systemChans[index];
     if (chanCount>DIV_MAX_CHANS) {
       song.system[index]=DIV_SYSTEM_NULL;

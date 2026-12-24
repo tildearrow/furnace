@@ -1737,6 +1737,10 @@ class DivEngine {
     // get sys definition
     static const DivSysDef* getSystemDef(DivSystem sys);
 
+    // get whether the system is legacy and must be upgraded
+    // returns an upgrade path with DIV_SYSTEM_NULL system if not
+    DivSysUpgradePath getSystemUpgradePath(DivSystem sys);
+
     // get ROM export definition
     const DivROMExportDef* getROMExportDef(DivROMExportOptions opt);
     // check whether ROM export option is viable for current song

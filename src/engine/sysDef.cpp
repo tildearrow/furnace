@@ -30,6 +30,9 @@ DivSysDef* DivEngine::sysDefs[DIV_SYSTEM_MAX+1];
 static std::map<unsigned short,DivSystem> sysFileMapFur;
 static std::map<unsigned short,DivSystem> sysFileMapDMF;
 
+// used to convert legacy systems
+static std::map<DivSystem,DivSysUpgradePath> legacySysUpgradeMap;
+
 DivSystem DivEngine::systemFromFileFur(unsigned short val) {
   auto ret=sysFileMapFur.find(val);
   if (ret!=sysFileMapFur.cend()) {
@@ -54,6 +57,14 @@ DivSystem DivEngine::systemFromFileDMF(unsigned char val) {
 unsigned char DivEngine::systemToFileDMF(DivSystem val) {
   if (sysDefs[val]==NULL) return 0;
   return sysDefs[val]->id_DMF;
+}
+
+DivSysUpgradePath DivEngine::getSystemUpgradePath(DivSystem sys) {
+  auto ret=legacySysUpgradeMap.find(sys);
+  if (ret!=legacySysUpgradeMap.cend()) {
+    return ret->second;
+  }
+  return DivSysUpgradePath();
 }
 
 int DivEngine::getChannelCount(DivSystem sys) {
@@ -2821,6 +2832,27 @@ void DivEngine::registerSystems() {
     DivChanDefFunc(stockChanDef<DIV_CH_NOISE,DIV_INS_STD>)
   );
 
+  // define the legacy system upgrade map here.
+  // it is used during song creation.
+  legacySysUpgradeMap[DIV_SYSTEM_YM2203]=DivSysUpgradePath(DIV_SYSTEM_YM2203_NEW,7);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2203_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2203_EXT_NEW,11);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2203_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2203_EXT_NEW,11);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2608]=DivSysUpgradePath(DIV_SYSTEM_YM2608_NEW,17);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2608_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2608_EXT_NEW,21);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2608_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2608_EXT_NEW,21);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610_FULL]=DivSysUpgradePath(DIV_SYSTEM_YM2610_NEW,15);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610_FULL_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2610_EXT_NEW,19);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2610_EXT_NEW,19);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610B]=DivSysUpgradePath(DIV_SYSTEM_YM2610B_NEW,17);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610B_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2610B_EXT_NEW,21);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2610B_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2610B_EXT_NEW,21);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2612]=DivSysUpgradePath(DIV_SYSTEM_YM2612_NEW,6);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2612_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2612_EXT_NEW,10);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2612_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2612_EXT_NEW,10);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2612_DUALPCM]=DivSysUpgradePath(DIV_SYSTEM_YM2612_NEW,7);
+  legacySysUpgradeMap[DIV_SYSTEM_YM2612_DUALPCM_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2612_EXT_NEW,11);
+
+  // prepare the system ID maps
   for (int i=0; i<DIV_SYSTEM_MAX; i++) {
     if (sysDefs[i]==NULL) continue;
     if (sysDefs[i]->id!=0) {
