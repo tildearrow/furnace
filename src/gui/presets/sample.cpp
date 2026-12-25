@@ -113,7 +113,7 @@ void initSystemPresetsSample(std::vector<FurnaceGUISysCategory>& sysCategories) 
     }
   );
     SUB_ENTRY(
-      "Yamaha YMF278B (drums mode)", {
+      "Yamaha YMF278B (OPL4) (drums mode)", {
         CH(DIV_SYSTEM_OPL4_DRUMS, 1.0f, 0, "")
       }
     );

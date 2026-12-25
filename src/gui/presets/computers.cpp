@@ -55,23 +55,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
         "tickRate=50.1245421"
       );
       SUB_SUB_ENTRY(
-        _("Commodore 64 (6581 SID + Sound Expander in drums mode)"), {
-          CH(DIV_SYSTEM_C64_6581, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_OPL_DRUMS, 1.0f, 0, "")
-        },
-        "tickRate=50.1245421"
-      );
-      SUB_SUB_ENTRY(
         _("Commodore 64 (6581 SID + FM-YAM)"), {
           CH(DIV_SYSTEM_C64_6581, 1.0f, 0, "clockSel=1"),
           CH(DIV_SYSTEM_OPL2, 1.0f, 0, "")
-        },
-        "tickRate=50.1245421"
-      );
-      SUB_SUB_ENTRY(
-        _("Commodore 64 (6581 SID + FM-YAM in drums mode)"), {
-          CH(DIV_SYSTEM_C64_6581, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "")
         },
         "tickRate=50.1245421"
       );
@@ -89,23 +75,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
         "tickRate=50.1245421"
       );
       SUB_SUB_ENTRY(
-        _("Commodore 64 (8580 SID + Sound Expander in drums mode)"), {
-          CH(DIV_SYSTEM_C64_8580, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_OPL_DRUMS, 1.0f, 0, "")
-        },
-        "tickRate=50.1245421"
-      );
-      SUB_SUB_ENTRY(
         _("Commodore 64 (8580 SID + FM-YAM)"), {
           CH(DIV_SYSTEM_C64_8580, 1.0f, 0, "clockSel=1"),
           CH(DIV_SYSTEM_OPL2, 1.0f, 0, "")
-        },
-        "tickRate=50.1245421"
-      );
-      SUB_SUB_ENTRY(
-        _("Commodore 64 (8580 SID + FM-YAM in drums mode)"), {
-          CH(DIV_SYSTEM_C64_8580, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "")
         },
         "tickRate=50.1245421"
       );
@@ -139,21 +111,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("MSX + MSX-AUDIO (drums mode)"), {
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_Y8950_DRUMS, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
       _("MSX + MSX-MUSIC"), {
         CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
         CH(DIV_SYSTEM_OPLL, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("MSX + MSX-MUSIC (drums mode)"), {
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_OPLL_DRUMS, 1.0f, 0, "")
       }
     );
     SUB_ENTRY(
@@ -193,25 +153,13 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
     SUB_ENTRY(
       _("MSX + Neotron"), {
         CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_YM2610_FULL, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("MSX + Neotron (extended channel 2)"), {
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_YM2610_FULL_EXT, 1.0f, 0, "")
+        CH(DIV_SYSTEM_YM2610_NEW, 1.0f, 0, "")
       }
     );
     SUB_ENTRY(
       _("MSX + Neotron (with YM2610B)"), {
         CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
         CH(DIV_SYSTEM_YM2610B_NEW, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("MSX + Neotron (with YM2610B; extended channel 3)"), {
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_YM2610B_EXT_NEW, 1.0f, 0, "")
       }
     );
     SUB_ENTRY(
@@ -227,12 +175,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       "MSX + MoonSound", {
         CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
         CH(DIV_SYSTEM_OPL4, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      "MSX + MoonSound (drums mode)", {
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "chipType=1"),
-        CH(DIV_SYSTEM_OPL4_DRUMS, 1.0f, 0, "")
       }
     );
   ENTRY(
@@ -260,27 +202,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-88 (with PC-8801-11; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=141\n"
-        ) // external
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-88 (with PC-8801-23)"), {
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0,
-          "clockSel=1\n"
-          "ssgVol=149\n"
-        ) // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-88 (with PC-8801-23; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0,
           "clockSel=1\n"
           "ssgVol=149\n"
         ) // external
@@ -304,17 +228,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-10; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "clockSel=15"), // external
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "clockSel=15") // ""
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-8801mk2SR (with PC-8801-11)"), {
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0,
@@ -322,36 +235,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
           "ssgVol=154\n"
         ), // internal
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-11; extended channel 3 on internal OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-11; extended channel 3 on external OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-11; extended channel 3 on both OPNs)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4") // external
       }
     );
     SUB_ENTRY(
@@ -365,49 +248,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-23; extended channel 3 on internal OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-23; extended channel 3 on external OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with PC-8801-23; extended channel 3 on both OPNs)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-8801mk2SR (with HMB-20 HIBIKI-8800)"), {
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0,
-          "clockSel=4\n"
-          "ssgVol=154\n"
-        ), // internal
-        CH(DIV_SYSTEM_YM2151, 1.0f, 0, "clockSel=2") // external; 4.0000MHz
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801mk2SR (with HMB-20 HIBIKI-8800; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0,
           "clockSel=4\n"
           "ssgVol=154\n"
         ), // internal
@@ -423,39 +266,10 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-10; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=4"), // internal
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "clockSel=15"), // external
-        CH(DIV_SYSTEM_AY8910, 1.0f, 0, "clockSel=15") // ""
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-8801FA (with PC-8801-11)"), {
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1"), // internal
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-11; extended channel 3 on internal OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-11; extended channel 3 on external OPN)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-11; extended channel 3 on both OPNs)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4") // external
       }
     );
     SUB_ENTRY(
@@ -466,37 +280,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-23; extended channel 3 on internal OPNA)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-23; extended channel 3 on external OPNA)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with PC-8801-23; extended channel 3 on both OPNAs)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1") // external
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-8801FA (with HMB-20 HIBIKI-8800)"), {
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1"), // internal
-        CH(DIV_SYSTEM_YM2151, 1.0f, 0, "clockSel=2") // external; 4.0000MHz
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-8801FA (with HMB-20 HIBIKI-8800; extended channel 3)"), {
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1"), // internal
         CH(DIV_SYSTEM_YM2151, 1.0f, 0, "clockSel=2") // external; 4.0000MHz
       }
     );
@@ -510,36 +296,9 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("NEC PC-98 (with PC-9801-26/K; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4\nssgVol=77"), // 3.9936MHz but some compatible card has 4MHz
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
       _("NEC PC-98 (with Sound Orchestra)"), {
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4"),
         CH(DIV_SYSTEM_OPL2, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_OPL2, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra in drums mode)"), {
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra in drums mode; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "clockSel=4"),
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
       }
     );
@@ -550,46 +309,11 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
       }
     );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra V; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_Y8950, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra V in drums mode)"), {
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_Y8950_DRUMS, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Orchestra V in drums mode; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_Y8950_DRUMS, 1.0f, 0, "clockSel=4"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
     // note: PC-9801-86 has no ADPCM-B RAM
     SUB_ENTRY(
       _("NEC PC-98 (with PC-9801-86)"), { // -73 also has OPNA
         CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1\nssgVol=64"),
         CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, // 2x 16-bit Burr Brown DAC
-          "rate=44100\n"
-          "outDepth=15\n"
-        ),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0,
-          "rate=44100\n"
-          "outDepth=15\n"
-        ),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with PC-9801-86; extended channel 3)"), { // -73 also has OPNA
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1\nssgVol=64"),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0,
           "rate=44100\n"
           "outDepth=15\n"
         ),
@@ -614,30 +338,10 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
       }
     );
-    SUB_ENTRY(
-      _("NEC PC-98 (with PC-9801-86; extended channel 3) stereo"), { // -73 also has OPNA
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1\nssgVol=64"),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, -1.0f,
-          "rate=44100\n"
-          "outDepth=15\n"
-        ),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 1.0f,
-          "rate=44100\n"
-          "outDepth=15\n"
-        ),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
     // note: PC-9801-73 has ADPCM-B RAM, PCM DAC AND DSP
     SUB_ENTRY(
       _("NEC PC-98 (with PC-9801-73)"), {
         CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "clockSel=1\nssgVol=64"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with PC-9801-73; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "clockSel=1\nssgVol=64"),
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
       }
     );
@@ -650,42 +354,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
           "stereo=true\n"
         ),
         CH(DIV_SYSTEM_OPL3, 1.0f, 0, "clockSel=2"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Blaster 16 for PC-9800 w/PC-9801-26/K compatible; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=2\nssgVol=77"), // 4MHz
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0,
-          "rate=44100\n"
-          "outDepth=15\n"
-          "stereo=true\n"
-        ),
-        CH(DIV_SYSTEM_OPL3, 1.0f, 0, "clockSel=2"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Blaster 16 for PC-9800 w/PC-9801-26/K compatible in drums mode)"), {
-        CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=2\nssgVol=77"), // 4MHz
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0,
-          "rate=44100\n"
-          "outDepth=15\n"
-          "stereo=true\n"
-        ),
-        CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, "clockSel=2"),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
-      }
-    );
-    SUB_ENTRY(
-      _("NEC PC-98 (with Sound Blaster 16 for PC-9800 w/PC-9801-26/K compatible in drums mode; extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=2\nssgVol=77"), // 4MHz
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0,
-          "rate=44100\n"
-          "outDepth=15\n"
-          "stereo=true\n"
-        ),
-        CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, "clockSel=2"),
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "clockSel=1")
       }
     );
@@ -713,24 +381,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
         CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=1")
       }
     );
-      SUB_SUB_ENTRY(
-        _("ZX Spectrum (128K) with TurboSound FM (extended channel 3 on first OPN)"), {
-          CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=1")
-        }
-      );
-      SUB_SUB_ENTRY(
-        _("ZX Spectrum (128K) with TurboSound FM (extended channel 3 on second OPN)"), {
-          CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=1")
-        }
-      );
-      SUB_SUB_ENTRY(
-        _("ZX Spectrum (128K) with TurboSound FM (extended channel 3 on both OPNs)"), {
-          CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=1"),
-          CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=1")
-        }
-      );
     SUB_ENTRY(
       _("ZX Spectrum (128K) with TurboSound"), {
         CH(DIV_SYSTEM_AY8910, 1.0f, 0, "clockSel=1"), // or YM2149
@@ -844,12 +494,6 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("PC + AdLib (drums mode)"), {
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
       _("PC + Sound Blaster"), {
         CH(DIV_SYSTEM_OPL2, 1.0f, 0, ""),
         CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, ""),
@@ -860,30 +504,8 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("PC + Sound Blaster (drums mode)"), {
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
-          "rate=22050\n"
-          "outDepth=7\n"
-        )
-      }
-    );
-    SUB_ENTRY(
       _("PC + Sound Blaster w/Game Blaster Compatible"), {
         CH(DIV_SYSTEM_OPL2, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_SAA1099_NEW, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_SAA1099_NEW, 1.0f, 0, "clockSel=1"),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
-          "rate=22050\n"
-          "outDepth=7\n"
-        ),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("PC + Sound Blaster w/Game Blaster Compatible (drums mode)"), {
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, ""),
         CH(DIV_SYSTEM_SAA1099_NEW, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_SAA1099_NEW, 1.0f, 0, "clockSel=1"),
         CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
@@ -906,31 +528,8 @@ void initSystemPresetsComputers(std::vector<FurnaceGUISysCategory>& sysCategorie
       }
     );
     SUB_ENTRY(
-      _("PC + Sound Blaster Pro (drums mode)"), {
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, -1.0f, ""),
-        CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 1.0f, ""),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
-          "rate=22050\n"
-          "outDepth=7\n"
-          "stereo=true\n"
-        ), //alternatively 44.1 khz mono
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
       _("PC + Sound Blaster Pro 2"), {
         CH(DIV_SYSTEM_OPL3, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
-          "rate=44100\n"
-          "outDepth=15\n"
-          "stereo=true\n"
-        ),
-        CH(DIV_SYSTEM_PCSPKR, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("PC + Sound Blaster Pro 2 (drums mode)"), {
-        CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, ""),
         CH(DIV_SYSTEM_PCM_DAC, 1.0f, 0, 
           "rate=44100\n"
           "outDepth=15\n"

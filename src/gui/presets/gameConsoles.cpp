@@ -76,12 +76,6 @@ void initSystemPresetsGameConsoles(std::vector<FurnaceGUISysCategory>& sysCatego
         CH(DIV_SYSTEM_OPLL, 1.0f, 0, "")
       }
     );
-    SUB_ENTRY(
-      _("Sega Master System (with FM expansion in drums mode)"), {
-        CH(DIV_SYSTEM_SMS, 1.0f, 0, ""),
-        CH(DIV_SYSTEM_OPLL_DRUMS, 1.0f, 0, "")
-      }
-    );
   ENTRY(
     _("Sega Game Gear"), {
       CH(DIV_SYSTEM_SMS, 1.0f, 0, "chipType=3")
@@ -196,12 +190,12 @@ void initSystemPresetsGameConsoles(std::vector<FurnaceGUISysCategory>& sysCatego
   );
   ENTRY(
     _("Neo Geo AES"), {
-      CH(DIV_SYSTEM_YM2610_FULL, 1.0f, 0, "clockSel=1")
+      CH(DIV_SYSTEM_YM2610_NEW, 1.0f, 0, "clockSel=1")
     }
   );
     SUB_ENTRY(
       _("Neo Geo AES (extended channel 2)"), {
-        CH(DIV_SYSTEM_YM2610_FULL_EXT, 1.0f, 0, "clockSel=1")
+        CH(DIV_SYSTEM_YM2610_EXT_NEW, 1.0f, 0, "clockSel=1")
       }
     );
   ENTRY(

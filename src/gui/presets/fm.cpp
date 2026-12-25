@@ -48,12 +48,12 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     );
   ENTRY(
     _("Yamaha YM2610 (OPNB)"), {
-      CH(DIV_SYSTEM_YM2610_FULL, 1.0f, 0, "")
+      CH(DIV_SYSTEM_YM2610_NEW, 1.0f, 0, "")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2610 (extended channel 2)"), {
-        CH(DIV_SYSTEM_YM2610_FULL_EXT, 1.0f, 0, "")
+        CH(DIV_SYSTEM_YM2610_EXT_NEW, 1.0f, 0, "")
       }
     );
   ENTRY(
@@ -112,7 +112,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM2413 (drums mode)"), {
+      _("Yamaha YM2413 (OPLL) (drums mode)"), {
         CH(DIV_SYSTEM_OPLL_DRUMS, 1.0f, 0, "")
       }
     );
@@ -147,7 +147,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM3526 (drums mode)"), {
+      _("Yamaha YM3526 (OPL) (drums mode)"), {
         CH(DIV_SYSTEM_OPL_DRUMS, 1.0f, 0, "")
       }
     );
@@ -167,7 +167,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM3812 (drums mode)"), {
+      _("Yamaha YM3812 (OPL2) (drums mode)"), {
         CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "")
       }
     );
@@ -177,7 +177,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YMF262 (drums mode)"), {
+      _("Yamaha YMF262 (OPL3) (drums mode)"), {
         CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, "")
       }
     );
@@ -190,7 +190,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YMF289B (drums mode)"), {
+      _("Yamaha YMF289B (OPL3-L) (drums mode)"), {
         CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, 
            "clockSel=5\n"
            "chipType=1\n"
@@ -208,7 +208,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      "Yamaha YMF278B (drums mode)", {
+      "Yamaha YMF278B (OPL4) (drums mode)", {
         CH(DIV_SYSTEM_OPL4_DRUMS, 1.0f, 0, "")
       }
     );

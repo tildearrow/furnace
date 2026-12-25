@@ -33,6 +33,9 @@ static std::map<unsigned short,DivSystem> sysFileMapDMF;
 // used to convert legacy systems
 static std::map<DivSystem,DivSysUpgradePath> legacySysUpgradeMap;
 
+// used to detect sub-systems
+static std::map<DivSystem,DivSystem> parentSysMap;
+
 DivSystem DivEngine::systemFromFileFur(unsigned short val) {
   auto ret=sysFileMapFur.find(val);
   if (ret!=sysFileMapFur.cend()) {
@@ -65,6 +68,14 @@ DivSysUpgradePath DivEngine::getSystemUpgradePath(DivSystem sys) {
     return ret->second;
   }
   return DivSysUpgradePath();
+}
+
+DivSystem DivEngine::getParentSystem(DivSystem sys) {
+  auto ret=parentSysMap.find(sys);
+  if (ret!=parentSysMap.cend()) {
+    return ret->second;
+  }
+  return DIV_SYSTEM_NULL;
 }
 
 int DivEngine::getChannelCount(DivSystem sys) {
@@ -2851,6 +2862,20 @@ void DivEngine::registerSystems() {
   legacySysUpgradeMap[DIV_SYSTEM_YM2612_CSM]=DivSysUpgradePath(DIV_SYSTEM_YM2612_EXT_NEW,10);
   legacySysUpgradeMap[DIV_SYSTEM_YM2612_DUALPCM]=DivSysUpgradePath(DIV_SYSTEM_YM2612_NEW,7);
   legacySysUpgradeMap[DIV_SYSTEM_YM2612_DUALPCM_EXT]=DivSysUpgradePath(DIV_SYSTEM_YM2612_EXT_NEW,11);
+
+  // define sub-systems here.
+  // used to detect the current system.
+  parentSysMap[DIV_SYSTEM_YM2203_EXT_NEW]=DIV_SYSTEM_YM2203_NEW;
+  parentSysMap[DIV_SYSTEM_YM2608_EXT_NEW]=DIV_SYSTEM_YM2608_NEW;
+  parentSysMap[DIV_SYSTEM_YM2610_EXT_NEW]=DIV_SYSTEM_YM2610_NEW;
+  parentSysMap[DIV_SYSTEM_YM2610B_EXT_NEW]=DIV_SYSTEM_YM2610B_NEW;
+  parentSysMap[DIV_SYSTEM_YM2612_EXT_NEW]=DIV_SYSTEM_YM2612_NEW;
+  parentSysMap[DIV_SYSTEM_OPLL_DRUMS]=DIV_SYSTEM_OPLL;
+  parentSysMap[DIV_SYSTEM_OPL_DRUMS]=DIV_SYSTEM_OPL;
+  parentSysMap[DIV_SYSTEM_Y8950_DRUMS]=DIV_SYSTEM_Y8950;
+  parentSysMap[DIV_SYSTEM_OPL2_DRUMS]=DIV_SYSTEM_OPL2;
+  parentSysMap[DIV_SYSTEM_OPL3_DRUMS]=DIV_SYSTEM_OPL3;
+  parentSysMap[DIV_SYSTEM_OPL4_DRUMS]=DIV_SYSTEM_OPL4;
 
   // prepare the system ID maps
   for (int i=0; i<DIV_SYSTEM_MAX; i++) {

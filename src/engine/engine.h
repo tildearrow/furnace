@@ -1741,6 +1741,11 @@ class DivEngine {
     // returns an upgrade path with DIV_SYSTEM_NULL system if not
     DivSysUpgradePath getSystemUpgradePath(DivSystem sys);
 
+    // get the parent system of a system.
+    // used to detect variants of a chip.
+    // returns a system, or DIV_SYSTEM_NULL if nothing
+    DivSystem getParentSystem(DivSystem sys);
+
     // get ROM export definition
     const DivROMExportDef* getROMExportDef(DivROMExportOptions opt);
     // check whether ROM export option is viable for current song
