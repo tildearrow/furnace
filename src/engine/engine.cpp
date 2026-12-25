@@ -1123,9 +1123,11 @@ bool DivEngine::changeSystem(int index, DivSystem which, bool preserveOrder) {
     }
   }
 
+  bool shouldClearFlags=(getParentSystem(which)!=song.system[index] && getParentSystem(song.system[index])!=which);
+
   song.system[index]=which;
   song.systemChans[index]=newChanCount;
-  song.systemFlags[index].clear();
+  if (shouldClearFlags) song.systemFlags[index].clear();
   song.recalcChans();
   saveLock.unlock();
   BUSY_END;
