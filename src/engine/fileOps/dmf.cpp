@@ -1232,6 +1232,74 @@ bool DivEngine::loadDMF(unsigned char* file, size_t len) {
   return true;
 }
 
+// map a .dmf channel to a Furnace song one.
+// this function exists because Furnace has channels which .dmf does not support.
+// returns one of the following:
+// - the actual channel index
+// - -1 if the channel does not exist in the song
+int getDMFChannel(const DivSong& song, DivSystem sys, int index) {
+  int targetSys=0;
+  int targetSysCh=index;
+
+  switch (sys) {
+    case DIV_SYSTEM_GENESIS:
+      if (index>=6) { // PSG
+        targetSys++;
+        targetSysCh-=6;
+      }
+      break;
+    case DIV_SYSTEM_GENESIS_EXT:
+      if (index>=9) { // PSG
+        targetSys++;
+        targetSysCh-=9;
+      } else if (index>=6) { // no CSM
+        targetSysCh++;
+      }
+      break;
+    case DIV_SYSTEM_YM2610_CRAP:
+      if (index>=7) { // no envelope
+        targetSysCh++;
+      }
+      break;
+    case DIV_SYSTEM_YM2610_CRAP_EXT:
+      if (index>=5) { // no CSM
+        targetSysCh++;
+      }
+      if (index>=10) { // no envelope
+        targetSysCh++;
+      }
+      break;
+    case DIV_SYSTEM_SMS_OPLL:
+      if (index>=4) {
+        targetSys++;
+        targetSysCh-=4;
+      }
+      break;
+    case DIV_SYSTEM_NES_VRC7:
+    case DIV_SYSTEM_NES_FDS:
+      if (index>=5) {
+        targetSys++;
+        targetSysCh-=4;
+      }
+      break;
+    case DIV_SYSTEM_MSX2:
+      if (index>=3) {
+        targetSys++;
+        targetSysCh-=4;
+      }
+      break;
+    default:
+      break;
+  }
+
+  // find the channel
+  for (int i=0; i<song.chans; i++) {
+    if (song.dispatchOfChan[i]==targetSys && song.dispatchChanOfChan[i]==targetSysCh) return i;
+  }
+
+  return -1;
+}
+
 SafeWriter* DivEngine::saveDMF(unsigned char version) {
   // fail if version is not supported
   if (version>26) version=26;
@@ -1244,11 +1312,20 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
   // check whether system is compound
   bool isFlat=false;
   if (song.systemLen==2) {
-    if (song.system[0]==DIV_SYSTEM_YM2612 && song.system[1]==DIV_SYSTEM_SMS) {
+    if (song.system[0]==DIV_SYSTEM_YM2612_NEW && song.system[1]==DIV_SYSTEM_SMS) {
       isFlat=true;
+      actualChans=10;
+      if (song.systemChans[0]>6) {
+        addWarning("extra sample channels not supported.");
+      }
     }
-    if (song.system[0]==DIV_SYSTEM_YM2612_EXT && song.system[1]==DIV_SYSTEM_SMS) {
+    if (song.system[0]==DIV_SYSTEM_YM2612_EXT_NEW && song.system[1]==DIV_SYSTEM_SMS) {
       isFlat=true;
+      actualChans=13;
+      if (song.systemChans[0]>10) {
+        addWarning("extra sample channels not supported.");
+      }
+      addWarning("CSM channel not supported.");
     }
     if (song.system[0]==DIV_SYSTEM_YM2151 && song.system[1]==DIV_SYSTEM_SEGAPCM) {
       isFlat=true;
@@ -1257,26 +1334,34 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
     }
     if (song.system[0]==DIV_SYSTEM_SMS && song.system[1]==DIV_SYSTEM_OPLL) {
       isFlat=true;
+      actualChans=13;
     }
     if (song.system[0]==DIV_SYSTEM_NES && song.system[1]==DIV_SYSTEM_VRC7) {
       isFlat=true;
+      actualChans=11;
     }
     if (song.system[0]==DIV_SYSTEM_NES && song.system[1]==DIV_SYSTEM_FDS) {
       isFlat=true;
+      actualChans=6;
     }
     if (song.system[0]==DIV_SYSTEM_AY8910 && song.system[1]==DIV_SYSTEM_SCC) {
       isFlat=true;
-      addWarning("your song will sound different. I am not going to bother adding further compatibility.");
+      addWarning("SSG envelope channel not supported. your song will sound different. I am not going to bother adding further compatibility.");
+      actualChans=8;
     }
   }
-  if (song.system[0]==DIV_SYSTEM_YM2610_FULL || song.system[0]==DIV_SYSTEM_YM2610_FULL_EXT) {
-    addWarning("ADPCM-B not supported.");
-    actualChans--;
+  if (song.system[0]==DIV_SYSTEM_YM2610_NEW) {
+    addWarning("ADPCM-B and SSG envelope channels not supported.");
+    actualChans=13;
   }
-  // fail if more than one system
+  if (song.system[0]==DIV_SYSTEM_YM2610_EXT_NEW) {
+    addWarning("CSM, ADPCM-B and SSG envelope channels not supported.");
+    actualChans=16;
+  }
+  // fail if more than one chip
   if (!isFlat && song.systemLen!=1) {
-      logE("cannot save multiple systems in this format!");
-      lastError="multiple systems not possible on .dmf";
+      logE("unsupported system!");
+      lastError="system not supported by .dmf";
       return NULL;
     }
   // fail if this is an YMU759 song
@@ -1331,7 +1416,7 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
     lastError="maximum number of wavetables in .dmf is 64";
     return NULL;
   }
-  for (int i=0; i<actualChans; i++) {
+  for (int i=0; i<song.chans; i++) {
     for (int j=0; j<curSubSong->ordersLen; j++) {
       if (curOrders->ord[i][j]>0x7f) {
         logE("order %d, %d is out of range (0-127)!",i,j);
@@ -1352,10 +1437,10 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
   // version
   w->writeC(version);
   DivSystem sys=DIV_SYSTEM_NULL;
-  if (song.system[0]==DIV_SYSTEM_YM2612 && song.system[1]==DIV_SYSTEM_SMS) {
+  if (song.system[0]==DIV_SYSTEM_YM2612_NEW && song.system[1]==DIV_SYSTEM_SMS) {
     w->writeC(systemToFileDMF(DIV_SYSTEM_GENESIS));
     sys=DIV_SYSTEM_GENESIS;
-  } else if (song.system[0]==DIV_SYSTEM_YM2612_EXT && song.system[1]==DIV_SYSTEM_SMS) {
+  } else if (song.system[0]==DIV_SYSTEM_YM2612_EXT_NEW && song.system[1]==DIV_SYSTEM_SMS) {
     w->writeC(systemToFileDMF(DIV_SYSTEM_GENESIS_EXT));
     sys=DIV_SYSTEM_GENESIS_EXT;
   } else if (song.system[0]==DIV_SYSTEM_YM2151 && song.system[1]==DIV_SYSTEM_SEGAPCM) {
@@ -1373,10 +1458,10 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
   } else if (song.system[0]==DIV_SYSTEM_AY8910 && song.system[1]==DIV_SYSTEM_SCC) {
     w->writeC(systemToFileDMF(DIV_SYSTEM_MSX2));
     sys=DIV_SYSTEM_MSX2;
-  } else if (song.system[0]==DIV_SYSTEM_YM2610_FULL) {
+  } else if (song.system[0]==DIV_SYSTEM_YM2610_NEW) {
     w->writeC(systemToFileDMF(DIV_SYSTEM_YM2610_CRAP));
     sys=DIV_SYSTEM_YM2610_CRAP;
-  } else if (song.system[0]==DIV_SYSTEM_YM2610_FULL_EXT) {
+  } else if (song.system[0]==DIV_SYSTEM_YM2610_EXT_NEW) {
     w->writeC(systemToFileDMF(DIV_SYSTEM_YM2610_CRAP_EXT));
     sys=DIV_SYSTEM_YM2610_CRAP_EXT;
   } else {
@@ -1405,10 +1490,20 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
   w->writeC(curSubSong->ordersLen);
 
   for (int i=0; i<actualChans; i++) {
+    int ch=getDMFChannel(song,sys,i);
+    if (ch<0) {
+      for (int j=0; j<curSubSong->ordersLen; j++) {
+        w->writeC(0);
+        if (version>=25) {
+          w->writeC(0);
+        }
+      }
+      continue;
+    }
     for (int j=0; j<curSubSong->ordersLen; j++) {
-      w->writeC(curOrders->ord[i][j]);
+      w->writeC(curOrders->ord[ch][j]);
       if (version>=25) {
-        DivPattern* pat=curPat[i].getPattern(j,false);
+        DivPattern* pat=curPat[ch].getPattern(j,false);
         w->writeString(pat->name,true);
       }
     }
@@ -1691,42 +1786,64 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
   bool relWarning=false;
 
   for (int i=0; i<actualChans; i++) {
+    int ch=getDMFChannel(song,sys,i);
+    if (ch<0) {
+      // one effect column
+      w->writeC(1);
+      // empty data
+      for (int j=0; j<curSubSong->ordersLen; j++) {
+        for (int k=0; k<curSubSong->patLen; k++) {
+          // note/octave
+          w->writeS(0);
+          w->writeS(0);
+          // volume
+          w->writeS(-1);
+          // effect
+          w->writeS(-1);
+          w->writeS(-1);
+          // instrument
+          w->writeS(-1);
+        }
+      }
+      continue;
+    }
+
     short note, octave;
-    w->writeC(curPat[i].effectCols);
+    w->writeC(curPat[ch].effectCols);
 
     bool convertSampleUsage=false;
     bool alwaysConvert=false;
 
     switch (sys) {
       case DIV_SYSTEM_GENESIS:
-        if (i==5) convertSampleUsage=true;
+        if (ch==5) convertSampleUsage=true;
         break;
       case DIV_SYSTEM_GENESIS_EXT:
-        if (i==8) convertSampleUsage=true;
+        if (ch==8) convertSampleUsage=true;
         break;
       case DIV_SYSTEM_PCE:
         convertSampleUsage=true;
         break;
       case DIV_SYSTEM_NES:
-        if (i==4) {
+        if (ch==4) {
           convertSampleUsage=true;
           alwaysConvert=true;
         }
         break;
       case DIV_SYSTEM_ARCADE:
-        if (i>=8) {
+        if (ch>=8) {
           convertSampleUsage=true;
           alwaysConvert=true;
         }
         break;
       case DIV_SYSTEM_YM2610_CRAP:
-        if (i>=7) {
+        if (ch>=7) {
           convertSampleUsage=true;
           alwaysConvert=true;
         }
         break;
       case DIV_SYSTEM_YM2610_CRAP_EXT:
-        if (i>=10) {
+        if (ch>=10) {
           convertSampleUsage=true;
           alwaysConvert=true;
         }
@@ -1737,7 +1854,7 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
 
     for (int j=0; j<curSubSong->ordersLen; j++) {
       // we make a copy in order to convert Furnace sample mode to Defle one
-      DivPattern* origPat=curPat[i].getPattern(curOrders->ord[i][j],false);
+      DivPattern* origPat=curPat[ch].getPattern(curOrders->ord[ch][j],false);
       DivPattern* pat=new DivPattern;
       origPat->copyOn(pat);
 
@@ -1802,8 +1919,8 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
 
           if (insert17xx!=-1) {
             int freeSlot=0;
-            logV("insert 17xx at %d:[%d]:%d (%d)",i,j,k,insert17xx);
-            for (int l=0; l<curPat[i].effectCols; l++) {
+            logV("insert 17xx at %d:[%d]:%d (%d)",ch,j,k,insert17xx);
+            for (int l=0; l<curPat[ch].effectCols; l++) {
               if (pat->newData[k][DIV_PAT_FX(l)]==-1) {
                 freeSlot=l;
                 break;
@@ -1815,7 +1932,7 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
           }
           if (insertEBxx!=-1) {
             int freeSlot=1;
-            for (int l=0; l<curPat[i].effectCols; l++) {
+            for (int l=0; l<curPat[ch].effectCols; l++) {
               if (pat->newData[k][DIV_PAT_FX(l)]==-1) {
                 freeSlot=l;
                 break;
@@ -1843,11 +1960,11 @@ SafeWriter* DivEngine::saveDMF(unsigned char version) {
         }
         w->writeS(pat->newData[k][DIV_PAT_VOL]); // volume
 #ifdef TA_BIG_ENDIAN
-        for (int l=0; l<curPat[i].effectCols*2; l++) {
+        for (int l=0; l<curPat[ch].effectCols*2; l++) {
           w->writeS(pat->newData[k][DIV_PAT_FX(0)+l]);
         }
 #else
-        w->write(&pat->newData[k][DIV_PAT_FX(0)],2*curPat[i].effectCols*2); // effects
+        w->write(&pat->newData[k][DIV_PAT_FX(0)],2*curPat[ch].effectCols*2); // effects
 #endif
         w->writeS(pat->newData[k][DIV_PAT_INS]); // instrument
       }
