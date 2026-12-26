@@ -673,6 +673,40 @@ void DivEngine::copyChannel(int src, int dest) {
   curSubSong->chanColor[dest]=curSubSong->chanColor[src];
 }
 
+void DivEngine::copyChannelAll(int src, int dest) {
+  logV("copying channel %d to %d",src,dest);
+  if (src==dest) {
+    logV("not copying because it's the same channel!");
+    return;
+  }
+
+  for (DivSubSong* subSong: song.subsong) {
+    for (int i=0; i<DIV_MAX_PATTERNS; i++) {
+      subSong->orders.ord[dest][i]=subSong->orders.ord[src][i];
+
+      DivPattern* srcPat=subSong->pat[src].data[i];
+      DivPattern* destPat=subSong->pat[dest].data[i];
+      if (srcPat==NULL) {
+        if (destPat!=NULL) {
+          delete destPat;
+          subSong->pat[dest].data[i]=NULL;
+        }
+      } else {
+        subSong->pat[src].data[i]->copyOn(subSong->pat[dest].getPattern(i, true));
+      }
+    }
+
+    subSong->pat[dest].effectCols=subSong->pat[src].effectCols;
+
+    subSong->chanName[dest]=subSong->chanName[src];
+    subSong->chanShortName[dest]=subSong->chanShortName[src];
+    subSong->chanShow[dest]=subSong->chanShow[src];
+    subSong->chanShowChanOsc[dest]=subSong->chanShowChanOsc[src];
+    subSong->chanCollapse[dest]=subSong->chanCollapse[src];
+    subSong->chanColor[dest]=subSong->chanColor[src];
+  }
+}
+
 void DivEngine::swapChannels(int src, int dest) {
   logV("swapping channel %d with %d",src,dest);
   if (src==dest) {
@@ -1070,41 +1104,29 @@ void DivEngine::delUnusedSamples() {
   notifyPitchTable();
 }
 
-bool DivEngine::sysChanCountChange(int firstChan, int before, int after) {
-  if (song.chans-before+after>DIV_MAX_CHANS) {
-    return false;
-  }
-
-  int chanMovement=after-before;
-  int lastChan=firstChan+before;
-  if (chanMovement!=0) {
-    if (chanMovement>0) {
-      // add channels
-      for (int i=song.chans+chanMovement-1; i>=lastChan+chanMovement; i--) {
-        swapChannels(i,i-chanMovement);
-      }
-      for (int i=lastChan; i<lastChan+chanMovement; i++) {
-        stompChannel(i);
-      }
-    } else {
-      // remove channels
-      for (int i=lastChan+chanMovement; i<lastChan; i++) {
-        stompChannel(i);
-      }
-      for (int i=lastChan+chanMovement; i<song.chans+chanMovement; i++) {
-        swapChannels(i,i-chanMovement);
-      }
-    }
-  }
-  return true;
-}
-
 bool DivEngine::changeSystem(int index, DivSystem which, bool preserveOrder) {
   if (index<0 || index>=song.systemLen) {
     lastError=_("invalid index");
     return false;
   }
   unsigned short newChanCount=getChannelCount(which);
+
+  // special case for YM2612...
+  // preserve sample channel count if switching modes
+  if (song.system[index]==DIV_SYSTEM_YM2612_NEW && which==DIV_SYSTEM_YM2612_EXT_NEW) {
+    // normal -> ext
+    if (song.systemChans[index]>=6 && song.systemChans[index]<=9) {
+      // 3 op chans + 1 CSM
+      newChanCount=song.systemChans[index]+4;
+    }
+  } else if (song.system[index]==DIV_SYSTEM_YM2612_EXT_NEW && which==DIV_SYSTEM_YM2612_NEW) {
+    // ext -> normal
+    if (song.systemChans[index]>=9 && song.systemChans[index]<=12) {
+      // 3 op chans + 1 CSM
+      newChanCount=song.systemChans[index]-4;
+    }
+  }
+
   if (song.chans-song.systemChans[index]+newChanCount>DIV_MAX_CHANS) {
     lastError=fmt::sprintf(_("max number of total channels is %d"),DIV_MAX_CHANS);
     return false;
@@ -1117,10 +1139,15 @@ bool DivEngine::changeSystem(int index, DivSystem which, bool preserveOrder) {
   if (!preserveOrder) {
     int firstChan=0;
     while (song.dispatchOfChan[firstChan]!=index) firstChan++;
+
+    sysConversionPre(firstChan,song.system[index],which,song.systemChans[index],newChanCount);
+
     if (!sysChanCountChange(firstChan,song.systemChans[index],newChanCount)) {
       logE("it should not be failing here!");
       abort();
     }
+
+    sysConversionPost(firstChan,song.system[index],which,song.systemChans[index],newChanCount);
   }
 
   bool shouldClearFlags=(getParentSystem(which)!=song.system[index] && getParentSystem(song.system[index])!=which);

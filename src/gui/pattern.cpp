@@ -747,6 +747,13 @@ void FurnaceGUI::drawPattern() {
               if (xRight<0.0f) xRight=0.0f;
               if (xRight>1.0f) xRight=1.0f;
 
+              // if the channel is auxiliary, it probably lacks sound output.
+              // don't display volume bar in that case.
+              if (e->getChannelFlags(i)&DIV_CHFLAG_AUXILIARY) {
+                xLeft=0.5f;
+                xRight=0.5f;
+              }
+
               dl->AddRectFilled(
                 ImLerp(rectV.Min,rectV.Max,ImVec2(xLeft,0.0f)),
                 ImLerp(rectV.Min,rectV.Max,ImVec2(xRight,1.0f)),
@@ -758,17 +765,26 @@ void FurnaceGUI::drawPattern() {
 
         // extra buttons
         if (patExtraButtons) {
+          int numElements=3;
+          if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_EXTCH) numElements++;
+          if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_DRUMS) numElements++;
+          if (e->getChannelFlags(i)&DIV_CHFLAG_SOFTPCM_MENU) numElements++;
+
           ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(0.0f,0.0f));
           ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign,ImVec2(0.5f,0.0f));
-          float oneElementSize=(PAT_COARSE_X(i+1)-PAT_COARSE_X(i))/(e->curSubSong->chanCollapse[i]?1.0f:3.0f);
+          float oneElementSize=(PAT_COARSE_X(i+1)-PAT_COARSE_X(i))/(e->curSubSong->chanCollapse[i]?1.0f:(float)numElements);
           ImGui::PushFont(mainFont);
           // TODO: make icons for collapse/expand
+          // button for collapsing
           snprintf(chanID,2048,"%s###_HCH%d",e->curSubSong->chanCollapse[i]?ICON_FA_EXPAND:ICON_FA_COMPRESS,i);
           if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
             doCollapseChannel(i);
             finishSelection();
           }
+          ImGui::SetItemTooltip(_("Collapse/expand channel"));
+
           if (!e->curSubSong->chanCollapse[i]) {
+            // remove effect column button
             ImGui::SameLine();
             snprintf(chanID,2048,ICON_FA_MINUS "###_LCH%d",i);
             ImGui::BeginDisabled(e->curPat[i].effectCols<=1);
@@ -777,7 +793,10 @@ void FurnaceGUI::drawPattern() {
               if (e->curPat[i].effectCols<1) e->curPat[i].effectCols=1;
               finishSelection();
             }
+            ImGui::SetItemTooltip(_("Less effect columns"));
             ImGui::EndDisabled();
+
+            // add effect column button
             ImGui::SameLine();
             ImGui::BeginDisabled(e->curPat[i].effectCols>=DIV_MAX_EFFECTS);
             snprintf(chanID,2048,ICON_FA_PLUS "###_RCH%d",i);
@@ -786,7 +805,48 @@ void FurnaceGUI::drawPattern() {
               if (e->curPat[i].effectCols>DIV_MAX_EFFECTS) e->curPat[i].effectCols=DIV_MAX_EFFECTS;
               finishSelection();
             }
+            ImGui::SetItemTooltip(_("More effect columns"));
             ImGui::EndDisabled();
+
+            // variant switch buttons
+            if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_EXTCH) {
+              ImGui::SameLine();
+              snprintf(chanID,2048,ICON_FA_SQUARE "###_VEXTCH%d",i);
+              if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
+                const DivSysDef* sysDef=e->getSystemDef(e->song.sysOfChan[i]);
+                if (sysDef==NULL) {
+                  showError(_("oh my god. fail."));
+                } else {
+                  pendingSysChange=(DivSystem)sysDef->variantChip;
+                  pendingSysChangeIndex=e->song.dispatchOfChan[i];
+                }
+              }
+              ImGui::SetItemTooltip(_("Toggle ExtCh/normal modes"));
+            }
+
+            if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_DRUMS) {
+              ImGui::SameLine();
+              snprintf(chanID,2048,ICON_FA_SQUARE "###_VRHYCH%d",i);
+              if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
+                const DivSysDef* sysDef=e->getSystemDef(e->song.sysOfChan[i]);
+                if (sysDef==NULL) {
+                  showError(_("oh my god. fail."));
+                } else {
+                  pendingSysChange=(DivSystem)sysDef->variantChip;
+                  pendingSysChangeIndex=e->song.dispatchOfChan[i];
+                }
+              }
+              ImGui::SetItemTooltip(_("Toggle drums/normal mode"));
+            }
+
+            if (e->getChannelFlags(i)&DIV_CHFLAG_SOFTPCM_MENU) {
+              ImGui::SameLine();
+              snprintf(chanID,2048,ICON_FA_SQUARE "###_SPCMCH%d",i);
+              if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
+                showError("hold on... I am working on it!");
+              }
+              ImGui::SetItemTooltip(_("Select software PCM mode"));
+            }
           }
           ImGui::PopFont();
           ImGui::PopStyleVar(2);
@@ -2592,6 +2652,7 @@ void FurnaceGUI::updateKeyHitPre() {
       }
     } else if (settings.channelFeedbackStyle==4 && e->isRunning()) {
       float amount=powf(chanOscVol[i],settings.channelFeedbackGamma);
+      if (e->getChannelFlags(i)&DIV_CHFLAG_AUXILIARY) amount=0;
       if (isnan(amount)) amount=0; // how is it nan tho??
       if (e->getChanState(i)->keyOff) amount=0.0f;
       keyHit[i]=amount*0.2f;

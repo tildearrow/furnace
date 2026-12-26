@@ -67,6 +67,15 @@ enum DivChanFlags: unsigned int {
   // keep in mind that on/off counts as volume control, so PC Speaker-like chips do not merit this flag!
   // usually auxiliary channels are the ones deserving this flag.
   DIV_CHFLAG_NO_VOLUME=2,
+  // tells the GUI that a button should be displayed in this channel for switching between normal and ExtCh mode in OPN chips.
+  // uses DivSysDef::variantChip.
+  DIV_CHFLAG_VARIANT_EXTCH=4,
+  // tells the GUI that a button should be displayed in this channel for switching between normal and drums mode in OPL chips.
+  // uses DivSysDef::variantChip.
+  DIV_CHFLAG_VARIANT_DRUMS=8,
+  // tells the GUI that a button should be displayed in this channel to select a different software PCM mode.
+  // used by YM2612.
+  DIV_CHFLAG_SOFTPCM_MENU=16,
 };
 
 struct DivChanDef {
@@ -128,6 +137,7 @@ struct DivSysDef {
   unsigned short waveWidth, waveHeight;
   unsigned int vgmVersion;
   unsigned int sampleFormatMask;
+  int variantChip;
 
   DivChanDefFunc getChanDef;
 
@@ -136,7 +146,7 @@ struct DivSysDef {
   const EffectHandlerMap preEffectHandlers;
   DivSysDef(
     const char* sysName, const char* sysNameJ, unsigned short fileID, unsigned char fileID_DMF, int chans, int minCh, int maxCh,
-    bool isFMChip, bool isSTDChip, unsigned int vgmVer, bool compound, unsigned int formatMask, unsigned short waveWid, unsigned short waveHei,
+    bool isFMChip, bool isSTDChip, unsigned int vgmVer, bool compound, unsigned int formatMask, unsigned short waveWid, unsigned short waveHei, int varChip,
     const char* desc,
     DivChanDefFunc gcdFunc,
     const EffectHandlerMap fxHandlers_={},
@@ -157,6 +167,7 @@ struct DivSysDef {
     waveHeight(waveHei),
     vgmVersion(vgmVer),
     sampleFormatMask(formatMask),
+    variantChip(varChip),
     getChanDef(gcdFunc),
     effectHandlers(fxHandlers_),
     postEffectHandlers(postFxHandlers_),

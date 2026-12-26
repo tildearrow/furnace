@@ -8220,6 +8220,26 @@ bool FurnaceGUI::loop() {
       editString=NULL;
     }
 
+    if (pendingSysChangeIndex>=0) {
+      if (pendingSysChange!=DIV_SYSTEM_NULL) {
+        if (e->changeSystem(pendingSysChangeIndex,pendingSysChange,false)) {
+          MARK_MODIFIED;
+          recalcTimestamps=true;
+          if (e->song.autoSystem) {
+            autoDetectSystem();
+          }
+          updateWindowTitle();
+          updateROMExportAvail();
+        } else {
+          showError(fmt::sprintf(_("cannot switch mode! (%s)"),e->getLastError()));
+        }
+      } else {
+        showError(_("get with the program. we only like non-NULL systems!"));
+      }
+      pendingSysChange=DIV_SYSTEM_NULL;
+      pendingSysChangeIndex=-1;
+    }
+
     MEASURE_END(popup);
 
     // this is here for drawImage() to work correctly
@@ -9817,6 +9837,8 @@ FurnaceGUI::FurnaceGUI():
   fmPreviewOPZ(NULL),
   fmPreviewOPZInterface(NULL),
   editString(NULL),
+  pendingSysChange(DIV_SYSTEM_NULL),
+  pendingSysChangeIndex(-2),
   pendingRawSampleDepth(8),
   pendingRawSampleChannels(1),
   pendingRawSampleRate(32000),

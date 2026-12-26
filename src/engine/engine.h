@@ -1210,6 +1210,12 @@ class DivEngine {
    */
   void swapChannelsAll(int src, int dest);
   /**
+   * copy a channel's contents to another on all sub-songs
+   * @param src the source channel.
+   * @param dest the destination channel.
+   */
+  void copyChannelAll(int src, int dest);
+  /**
    * destroy the contents of a channel.
    * @param ch the channel to wipe.
    */
@@ -1222,6 +1228,16 @@ class DivEngine {
    * @return whether we could. usually this fails when the change would exceed the channel limit.
    */
   bool sysChanCountChange(int firstChan, int before, int after);
+  /**
+   * handle conversion from one chip to another, including order and pattern data.
+   * this is called before sysChanCountChange().
+   */
+  void sysConversionPre(int firstChan, DivSystem fromSys, DivSystem toSys, int origChans, int newChans);
+  /**
+   * handle conversion from one chip to another, including order and pattern data.
+   * this is called after sysChanCountChange().
+   */
+  void sysConversionPost(int firstChan, DivSystem fromSys, DivSystem toSys, int origChans, int newChans);
 
   /**
    * recalculate patchbay.
