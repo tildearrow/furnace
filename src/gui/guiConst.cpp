@@ -269,16 +269,17 @@ const char* chanNames[CHANNEL_TYPE_MAX+1]={
   _N("Noise"),
   _N("Wavetable"),
   _N("Sample"),
+  _N("Ext. Operator"), 
+  _N("Timer"), // CSM, SAA1099
+
   // the "freaks":
   _N("Square"),
   _N("Triangle"), // NES
   _N("Saw"), // VRC6
-  _N("Ext. Operator"), 
   _N("Drums"),
   _N("Slope"), // PowerNoise
   _N("Wave"), // not wavetable (VERA, 5E01)
   _N("PSG"),
-  _N("Timer"), // CSM, SAA1099
 
   _N("Channel"), // if neither
   _N("Channels") // in case this makes l10n easier

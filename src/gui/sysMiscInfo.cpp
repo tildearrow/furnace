@@ -387,6 +387,10 @@ void FurnaceGUI::drawSystemChannelInfoText(const DivSysDef* whichDef) {
         break;
       case DIV_INS_AY:
       case DIV_INS_AY8930:
+        if (chanDef.type==DIV_CH_TIMER) {
+          chanCount[CHANNEL_TYPE_TIMER]++;
+          break;
+        }
         chanCount[CHANNEL_TYPE_PSG]++;
         break;
       case DIV_INS_OPL_DRUMS:
