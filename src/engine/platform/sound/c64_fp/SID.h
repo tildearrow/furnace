@@ -466,7 +466,7 @@ int SID::clock(unsigned int cycles, int16_t* buf)
                 int32_t output = clockFilt();
                 if (unlikely(resampler->input(output)))
                 {
-                    buf[s++] = getOutput();
+                    if (s==0) buf[s++] = getOutput();
                 }
             }
 
@@ -507,7 +507,7 @@ int SID::clock(int16_t* buf, int bufSize)
                 int32_t output = clockFilt();
                 if (unlikely(resampler->input(output)))
                 {
-                    buf[s++] = getOutput();
+                    if (s==0) buf[s++] = getOutput();
                     if (unlikely(s == bufSize))
                     {
                         break;
