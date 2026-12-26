@@ -488,7 +488,7 @@ template<int type, DivInstrumentType insType, DivInstrumentType insType2=DIV_INS
     type,
     insType,
     insType2,
-    (ch==drumsCh)?DIV_CHFLAG_VARIANT_DRUMS:0
+    (ch==drumsCh)?DIV_CHFLAG_VARIANT_DRUMS:DIV_CHFLAG_NONE
   );
 };
 
@@ -1603,7 +1603,7 @@ void DivEngine::registerSystems() {
         DIV_CH_FM,
         DIV_INS_OPL,
         DIV_INS_NULL,
-        (ch==15)?DIV_CHFLAG_VARIANT_DRUMS:0
+        (ch==15)?DIV_CHFLAG_VARIANT_DRUMS:DIV_CHFLAG_NONE
       );
     }),
     fmEffectHandlerMap,
@@ -2166,7 +2166,7 @@ void DivEngine::registerSystems() {
         DIV_CH_FM,
         DIV_INS_OPL,
         DIV_INS_OPL,
-        (ch==15)?DIV_CHFLAG_VARIANT_DRUMS:0
+        (ch==15)?DIV_CHFLAG_VARIANT_DRUMS:DIV_CHFLAG_NONE
       );
     }),
     fmEffectHandlerMap,
@@ -2278,7 +2278,7 @@ void DivEngine::registerSystems() {
         DIV_CH_FM,
         DIV_INS_OPL,
         DIV_INS_NULL,
-        (ch==6)?DIV_CHFLAG_VARIANT_DRUMS:0
+        (ch==6)?DIV_CHFLAG_VARIANT_DRUMS:DIV_CHFLAG_NONE
       );
     }),
     fmEffectHandlerMap,
