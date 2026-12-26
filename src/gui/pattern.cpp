@@ -811,7 +811,7 @@ void FurnaceGUI::drawPattern() {
             // variant switch buttons
             if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_EXTCH) {
               ImGui::SameLine();
-              snprintf(chanID,2048,ICON_FA_SQUARE "###_VEXTCH%d",i);
+              snprintf(chanID,2048,ICON_FA_CUBES "###_VEXTCH%d",i);
               if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
                 const DivSysDef* sysDef=e->getSystemDef(e->song.sysOfChan[i]);
                 if (sysDef==NULL) {
@@ -826,7 +826,7 @@ void FurnaceGUI::drawPattern() {
 
             if (e->getChannelFlags(i)&DIV_CHFLAG_VARIANT_DRUMS) {
               ImGui::SameLine();
-              snprintf(chanID,2048,ICON_FA_SQUARE "###_VRHYCH%d",i);
+              snprintf(chanID,2048,ICON_FA_EXPAND "###_VRHYCH%d",i);
               if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
                 const DivSysDef* sysDef=e->getSystemDef(e->song.sysOfChan[i]);
                 if (sysDef==NULL) {
@@ -841,9 +841,10 @@ void FurnaceGUI::drawPattern() {
 
             if (e->getChannelFlags(i)&DIV_CHFLAG_SOFTPCM_MENU) {
               ImGui::SameLine();
-              snprintf(chanID,2048,ICON_FA_SQUARE "###_SPCMCH%d",i);
+              snprintf(chanID,2048,ICON_FUR_SAMPLE "###_SPCMCH%d",i);
               if (ImGui::Selectable(chanID,true,ImGuiSelectableFlags_NoPadWithHalfSpacing,ImVec2(oneElementSize,0.0f))) {
-                showError("hold on... I am working on it!");
+                displaySoftPCMSel=true;
+                pendingSoftPCMSelIndex=e->song.dispatchOfChan[i];
               }
               ImGui::SetItemTooltip(_("Select software PCM mode"));
             }
@@ -2595,6 +2596,47 @@ void FurnaceGUI::drawPattern() {
     if (ImGui::BeginPopup("patternActionMenu",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoSavedSettings)) {
       editOptions(false);
       ImGui::EndPopup();
+    }
+
+    if (displaySoftPCMSel) {
+      displaySoftPCMSel=false;
+      ImGui::OpenPopup("softPCMMenu");
+    }
+    if (ImGui::BeginPopup("softPCMMenu",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoSavedSettings)) {
+      ImGui::TextUnformatted(_("Select sample mode:"));
+      int newChans=e->song.systemChans[pendingSoftPCMSelIndex];
+      int normalChans=6;
+      int dualpcmChans=7;
+
+      if (e->song.system[pendingSoftPCMSelIndex]==DIV_SYSTEM_YM2612_EXT_NEW) {
+        normalChans=10;
+        dualpcmChans=11;
+      }
+
+      if (ImGui::RadioButton(_("Normal"),newChans==normalChans)) {
+        newChans=normalChans;
+      }
+      if (ImGui::RadioButton(_("DualPCM"),newChans==dualpcmChans)) {
+        newChans=dualpcmChans;
+      }
+
+      if (ImGui::Button(_("OK"))) {
+        ImGui::CloseCurrentPopup();
+      }
+      ImGui::EndPopup();
+
+      if (e->song.systemChans[pendingSoftPCMSelIndex]!=newChans) {
+        if (e->setSystemChans(pendingSoftPCMSelIndex,newChans,false)) {
+          recalcTimestamps=true;
+          if (e->song.autoSystem) {
+            autoDetectSystem();
+          }
+          updateWindowTitle();
+          updateROMExportAvail();
+        } else {
+          showError(e->getLastError());
+        }
+      }
     }
   }
 

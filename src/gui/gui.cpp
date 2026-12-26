@@ -9839,6 +9839,8 @@ FurnaceGUI::FurnaceGUI():
   editString(NULL),
   pendingSysChange(DIV_SYSTEM_NULL),
   pendingSysChangeIndex(-2),
+  displaySoftPCMSel(false),
+  pendingSoftPCMSelIndex(0),
   pendingRawSampleDepth(8),
   pendingRawSampleChannels(1),
   pendingRawSampleRate(32000),

@@ -1889,6 +1889,9 @@ class FurnaceGUI {
   DivSystem pendingSysChange;
   int pendingSysChangeIndex;
 
+  bool displaySoftPCMSel;
+  int pendingSoftPCMSelIndex;
+
   String pendingRawSample;
   int pendingRawSampleDepth, pendingRawSampleChannels, pendingRawSampleRate;
   bool pendingRawSampleUnsigned, pendingRawSampleBigEndian, pendingRawSampleSwapNibbles, pendingRawSampleReplace;
