@@ -50,6 +50,12 @@ private:
 
 public:
     /**
+     * tildearrow: changes for Furnace
+     */
+    float lastOut;
+    bool isMuted;
+
+    /**
      * Amplitude modulated waveform output.
      *
      * The waveform DAC generates a voltage between virtual ground and Vdd
@@ -71,7 +77,11 @@ public:
 
         // DAC imperfections are emulated by using the digital output
         // as an index into a DAC lookup table.
-        return wavDAC[wav] * envDAC[env];
+        // tildearrow: store the last output for channel osc
+        // also add a parameter for muting
+        lastOut = wavDAC[wav] * envDAC[env];
+        if (isMuted) lastOut = 0;
+        return lastOut;
     }
 
     /**
@@ -126,6 +136,8 @@ public:
     {
         waveformGenerator.reset();
         envelopeGenerator.reset();
+        lastOut=0;
+        isMuted=false;
     }
 };
 

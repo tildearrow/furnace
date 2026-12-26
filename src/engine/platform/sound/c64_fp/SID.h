@@ -117,9 +117,6 @@ private:
     /// Last written value
     uint8_t busValue;
 
-    /// Flags for muted channels
-    bool muted[3];
-
     /// Paddle coordinates.
     //@{
     uint8_t paddleX = 0xff;
@@ -180,6 +177,12 @@ private:
     {
         uint16_t filtOutput = filter->clock(voice[0], voice[1], voice[2]);
         int32_t exFiltInput = static_cast<int32_t>(filtOutput) + INT16_MIN;
+
+        // tildearrow: chan osc
+        lastChanOut[0] = voice[0].lastOut;
+        lastChanOut[1] = voice[1].lastOut;
+        lastChanOut[2] = voice[2].lastOut;
+
         return externalFilter.clock(exFiltInput);
     }
 
@@ -198,7 +201,7 @@ public:
     SID();
     ~SID();
 
-    int lastChanOut[3];
+    float lastChanOut[3];
 
     /**
      * Set chip model.
@@ -280,7 +283,7 @@ public:
      * @param channel channel to modify
      * @param enable is muted?
      */
-    void mute(int channel, bool enable) { muted[channel] = enable; }
+    void mute(int channel, bool enable) { voice[channel].isMuted = enable; }
 
     /**
      * Setting of SID sampling parameters.

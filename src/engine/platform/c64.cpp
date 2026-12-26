@@ -177,9 +177,9 @@ void DivPlatformC64::acquire(short** buf, size_t len) {
       sid_fp->clock(4,&buf[0][i]);
       if (++writeOscBuf>=4) {
         writeOscBuf=0;
-        oscBuf[0]->putSample(i,runFakeFilter(0,(sid_fp->lastChanOut[0]-dcOff)>>5));
-        oscBuf[1]->putSample(i,runFakeFilter(1,(sid_fp->lastChanOut[1]-dcOff)>>5));
-        oscBuf[2]->putSample(i,runFakeFilter(2,(sid_fp->lastChanOut[2]-dcOff)>>5));
+        oscBuf[0]->putSample(i,runFakeFilter(0,(int)(sid_fp->lastChanOut[0]*32767.0f)));
+        oscBuf[1]->putSample(i,runFakeFilter(1,(int)(sid_fp->lastChanOut[1]*32767.0f)));
+        oscBuf[2]->putSample(i,runFakeFilter(2,(int)(sid_fp->lastChanOut[2]*32767.0f)));
         oscBuf[3]->putSample(i,isMuted[3]?0:(chan[3].pcmOut<<11));
       }
     } else {
@@ -888,6 +888,9 @@ void DivPlatformC64::reset() {
       sid_fp->write(i*7+4,0);
     }
     sid_fp->clockSilent(30000);
+    for (int i=0; i<3; i++) {
+      sid_fp->mute(i,isMuted[i]);
+    }
   } else {
     sid->reset();
   }
