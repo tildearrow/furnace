@@ -22,9 +22,6 @@
 #include "../engine.h"
 #include <string.h>
 
-#define CHIP_FREQBASE fmFreqBase
-#define CHIP_DIVIDER fmDivBase
-
 const char* regCheatSheetYM2203[]={
   // SSG
   "SSG_FreqL_A",     "000",
@@ -169,8 +166,9 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
   thread_local int os;
   thread_local short ignored[2];
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -209,7 +207,6 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
               regPool[w.addr&0xff]=w.val;
               writes.pop_front();
             } else {
-              lastBusy++;
               if (fm_nuked.write_busy==0) {
                 OPN2_Write(&fm_nuked,0x0,w.addr);
                 w.addrOrVal=true;
@@ -241,15 +238,13 @@ void DivPlatformYM2203::acquire_combo(short** buf, size_t len) {
     
     for (int i=0; i<3; i++) {
       oscBuf[i]->putSample(h,CLAMP(fm_nuked.ch_out[i]<<1,-32768,32767));
-    }
-
-    for (int i=(3+isCSM); i<(6+isCSM); i++) {
-      oscBuf[i]->putSample(h,fmout.data[i-(2+isCSM)]<<1);
+      oscBufSSG[i]->putSample(h,fmout.data[i+1]<<1);
     }
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
@@ -263,8 +258,9 @@ void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
     fmChan[i]=fme->debug_channel(i);
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -308,15 +304,13 @@ void DivPlatformYM2203::acquire_ymfm(short** buf, size_t len) {
     for (int i=0; i<3; i++) {
       int out=(fmChan[i]->debug_output(0)+fmChan[i]->debug_output(1))<<1;
       oscBuf[i]->putSample(h,CLAMP(out,-32768,32767));
-    }
-
-    for (int i=(3+isCSM); i<(6+isCSM); i++) {
-      oscBuf[i]->putSample(h,fmout.data[i-(2+isCSM)]<<1);
+      oscBufSSG[i]->putSample(h,fmout.data[i+1]<<1);
     }
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
@@ -327,8 +321,9 @@ static const unsigned char subCycleMap[6]={
 void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
   thread_local int fmOut[6];
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->begin(len);
+    oscBufSSG[i]->begin(len);
   }
 
   for (size_t h=0; h<len; h++) {
@@ -487,7 +482,7 @@ void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
     }
     // SSG
     for (int i=0; i<3; i++) {
-      oscBuf[i+3]->putSample(h,fm_lle.o_analog_ch[i]*32767);
+      oscBufSSG[i]->putSample(h,fm_lle.o_analog_ch[i]*32767);
     }
 
     // DAC
@@ -501,8 +496,9 @@ void DivPlatformYM2203::acquire_lle(short** buf, size_t len) {
     buf[0][h]=outL;
   }
 
-  for (int i=0; i<7; i++) {
+  for (int i=0; i<3; i++) {
     oscBuf[i]->end(len);
+    oscBufSSG[i]->end(len);
   }
 }
 
@@ -510,830 +506,13 @@ void DivPlatformYM2203::fillStream(std::vector<DivDelayedWrite>& stream, int sRa
   ay->fillStream(stream,sRate,len);
 }
 
-void DivPlatformYM2203::tick(bool sysTick) {
-  // PSG
-  ay->tick(sysTick);
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-  
-  // FM
-  for (int i=0; i<3; i++) {
-    if (i==2 && extMode) continue;
-    chan[i].std.next();
-
-    if (chan[i].std.vol.had) {
-      chan[i].outVol=VOL_SCALE_LOG_BROKEN(chan[i].vol,MIN(127,chan[i].std.vol.val),127);
-      for (int j=0; j<4; j++) {
-        unsigned short baseAddr=chanOffs[i]|opOffs[j];
-        DivInstrumentFM::Operator& op=chan[i].state.op[j];
-        if (isMuted[i] || !op.enable) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(i,j)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-    }
-
-    if (NEW_ARP_STRAT) {
-      chan[i].handleArp();
-    } else if (chan[i].std.arp.had && !chan[i].rawFreq) {
-      if (!chan[i].inPorta) {
-        chan[i].baseFreq=NOTE_FNUM_BLOCK(parent->calcArp(chan[i].note,chan[i].std.arp.val),11,chan[i].state.block);
-      }
-      chan[i].freqChanged=true;
-    }
-
-    if (chan[i].std.pitch.had) {
-      if (chan[i].std.pitch.mode) {
-        chan[i].pitch2+=chan[i].std.pitch.val;
-        CLAMP_VAR(chan[i].pitch2,-1048576,1048575);
-      } else {
-        chan[i].pitch2=chan[i].std.pitch.val;
-      }
-      chan[i].freqChanged=true;
-    }
-
-    if (chan[i].std.phaseReset.had) {
-      if (chan[i].std.phaseReset.val==1 && chan[i].active) {
-        chan[i].keyOn=true;
-      }
-    }
-
-    if (chan[i].std.alg.had) {
-      chan[i].state.alg=chan[i].std.alg.val;
-      rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-      if (!parent->song.compatFlags.algMacroBehavior) for (int j=0; j<4; j++) {
-        unsigned short baseAddr=chanOffs[i]|opOffs[j];
-        DivInstrumentFM::Operator& op=chan[i].state.op[j];
-        if (isMuted[i] || !op.enable) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(i,j)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-    }
-    if (chan[i].std.fb.had) {
-      chan[i].state.fb=chan[i].std.fb.val;
-      rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    }
-    if (chan[i].std.ex4.had && chan[i].active) {
-      chan[i].opMask=chan[i].std.ex4.val&15;
-      chan[i].opMaskChanged=true;
-    }
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      DivMacroInt::IntOp& m=chan[i].std.op[j];
-      if (m.am.had) {
-        op.am=m.am.val;
-        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      }
-      if (m.ar.had) {
-        op.ar=m.ar.val;
-        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      }
-      if (m.dr.had) {
-        op.dr=m.dr.val;
-        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      }
-      if (m.mult.had) {
-        op.mult=m.mult.val;
-        rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      }
-      if (m.rr.had) {
-        op.rr=m.rr.val;
-        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      }
-      if (m.sl.had) {
-        op.sl=m.sl.val;
-        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      }
-      if (m.tl.had) {
-        op.tl=m.tl.val;
-        if (isMuted[i] || !op.enable) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(i,j)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-      if (m.rs.had) {
-        op.rs=m.rs.val;
-        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      }
-      if (m.dt.had) {
-        op.dt=m.dt.val;
-        rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      }
-      if (m.d2r.had) {
-        op.d2r=m.d2r.val;
-        rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      }
-      if (m.ssg.had) {
-        op.ssgEnv=m.ssg.val;
-        rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-      }
-    }
-  }
-
-  for (int i=16; i<256; i++) {
-    if (pendingWrites[i]!=oldWrites[i]) {
-      immWrite(i,pendingWrites[i]&0xff);
-      oldWrites[i]=pendingWrites[i];
-    }
-  }
-
-  int hardResetElapsed=0;
-  bool mustHardReset=false;
-
-  for (int i=0; i<3; i++) {
-    if (i==2 && extMode) continue;
-    if (chan[i].keyOn || chan[i].keyOff) {
-      immWrite(0x28,0x00|konOffs[i]);
-      if (chan[i].hardReset && chan[i].keyOn) {
-        mustHardReset=true;
-        for (int j=0; j<4; j++) {
-          unsigned short baseAddr=chanOffs[i]|opOffs[j];
-          immWrite(baseAddr+ADDR_SL_RR,0x0f);
-          hardResetElapsed++;
-        }
-      }
-      chan[i].keyOff=false;
-    }
-  }
-
-  for (int i=0; i<3; i++) {
-    if (i==2 && extMode) continue;
-    if (chan[i].freqChanged) {
-      if (chan[i].rawFreq) {
-        chan[i].freq=(chan[i].baseFreq+chan[i].pitch2)&0x3fff;
-      } else if (parent->song.compatFlags.linearPitch) {
-        chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,4,chan[i].pitch2,chipClock,CHIP_FREQBASE,11,chan[i].state.block);
-      } else {
-        int fNum=parent->calcFreq(chan[i].baseFreq&0x7ff,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,4,chan[i].pitch2);
-        int block=(chan[i].baseFreq&0xf800)>>11;
-        if (fNum<0) fNum=0;
-        if (fNum>2047) {
-          while (block<7) {
-            fNum>>=1;
-            block++;
-          }
-          if (fNum>2047) fNum=2047;
-        }
-        chan[i].freq=(block<<11)|fNum;
-      }
-      if (!chan[i].rawFreq) {
-        if (chan[i].freq>0x3fff) chan[i].freq=0x3fff;
-      }
-      immWrite(chanOffs[i]+ADDR_FREQH,chan[i].freq>>8);
-      immWrite(chanOffs[i]+ADDR_FREQ,chan[i].freq&0xff);
-      hardResetElapsed+=2;
-      chan[i].freqChanged=false;
-    }
-    if ((chan[i].keyOn || chan[i].opMaskChanged) && !chan[i].hardReset) {
-      immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
-      hardResetElapsed++;
-      chan[i].opMaskChanged=false;
-      chan[i].keyOn=false;
-    }
-  }
-
-  // hard reset handling
-  if (mustHardReset) {
-    immWrite(0xfffffffe,(hardResetCycles-hardResetElapsed)*3);
-    for (int i=0; i<3; i++) {
-      if (i==2 && extMode) continue;
-      if ((chan[i].keyOn || chan[i].opMaskChanged) && chan[i].hardReset) {
-        // restore SL/RR
-        for (int j=0; j<4; j++) {
-          unsigned short baseAddr=chanOffs[i]|opOffs[j];
-          DivInstrumentFM::Operator& op=chan[i].state.op[j];
-          immWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-        }
-        
-        immWrite(0x28,(chan[i].opMask<<4)|konOffs[i]);
-        chan[i].opMaskChanged=false;
-        chan[i].keyOn=false;
-      }
-    }
-  }
-}
-
-void DivPlatformYM2203::commitState(int ch, DivInstrument* ins) {
-  if (chan[ch].insChanged) {
-    chan[ch].state=ins->fm;
-    chan[ch].opMask=
-      (chan[ch].state.op[0].enable?1:0)|
-      (chan[ch].state.op[2].enable?2:0)|
-      (chan[ch].state.op[1].enable?4:0)|
-      (chan[ch].state.op[3].enable?8:0);
-  }
-  
-  for (int i=0; i<4; i++) {
-    unsigned short baseAddr=chanOffs[ch]|opOffs[i];
-    DivInstrumentFM::Operator& op=chan[ch].state.op[i];
-    if (isMuted[ch] || !op.enable) {
-      rWrite(baseAddr+ADDR_TL,127);
-    } else {
-      if (KVS(ch,i)) {
-        if (!chan[ch].active || chan[ch].insChanged) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-        }
-      } else {
-        if (chan[ch].insChanged) {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-    }
-    if (chan[ch].insChanged) {
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-  }
-  if (chan[ch].insChanged) {
-    rWrite(chanOffs[ch]+ADDR_FB_ALG,(chan[ch].state.alg&7)|(chan[ch].state.fb<<3));
-  }
-}
-
-int DivPlatformYM2203::dispatch(DivCommand c) {
-  if (c.chan>(2+isCSM)) {
-    c.chan-=(3+isCSM);
-    return ay->dispatch(c);
-  }
-  switch (c.cmd) {
-    case DIV_CMD_NOTE_ON: {
-      DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_FM);
-      if (c.chan==csmChan && extMode) { // CSM
-        chan[c.chan].macroInit(ins);
-        chan[c.chan].insChanged=false;
-
-        if (c.value!=DIV_NOTE_NULL) {
-          chan[c.chan].baseFreq=chan[c.chan].calcBaseFreq(c.value);
-          chan[c.chan].portaPause=false;
-          chan[c.chan].note=c.value;
-          chan[c.chan].freqChanged=true;
-        }
-        chan[c.chan].keyOn=true;
-        chan[c.chan].active=true;
-        break;
-      }
-      chan[c.chan].macroInit(ins);
-      if (c.chan<psgChanOffs) {
-        if (!chan[c.chan].std.vol.will) {
-          chan[c.chan].outVol=chan[c.chan].vol;
-        }
-      }
-
-      commitState(c.chan,ins);
-      chan[c.chan].insChanged=false;
-
-      if (c.value!=DIV_NOTE_NULL) {
-        chan[c.chan].baseFreq=NOTE_FNUM_BLOCK(c.value,11,chan[c.chan].state.block);
-        chan[c.chan].rawFreq=c.value&DIV_NOTE_RAW_FLAG;
-        chan[c.chan].portaPause=false;
-        chan[c.chan].freqChanged=true;
-        chan[c.chan].note=c.value;
-      }
-      chan[c.chan].keyOn=true;
-      chan[c.chan].active=true;
-      break;
-    }
-    case DIV_CMD_NOTE_OFF:
-      chan[c.chan].keyOff=true;
-      chan[c.chan].keyOn=false;
-      chan[c.chan].active=false;
-      if (parent->song.compatFlags.brokenFMOff) chan[c.chan].macroInit(NULL); 
-      break;
-    case DIV_CMD_NOTE_OFF_ENV:
-      chan[c.chan].keyOff=true;
-      chan[c.chan].keyOn=false;
-      chan[c.chan].active=false;
-      chan[c.chan].std.release();
-      break;
-    case DIV_CMD_ENV_RELEASE:
-      chan[c.chan].std.release();
-      break;
-    case DIV_CMD_VOLUME: {
-      chan[c.chan].vol=c.value;
-      if (!chan[c.chan].std.vol.has) {
-        chan[c.chan].outVol=c.value;
-      }
-      for (int i=0; i<4; i++) {
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-        if (isMuted[c.chan] || !op.enable) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(c.chan,i)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[c.chan].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-      break;
-    }
-    case DIV_CMD_GET_VOLUME: {
-      return chan[c.chan].vol;
-      break;
-    }
-    case DIV_CMD_INSTRUMENT:
-      if (chan[c.chan].ins!=c.value || c.value2==1) {
-        chan[c.chan].insChanged=true;
-      }
-      chan[c.chan].ins=c.value;
-      break;
-    case DIV_CMD_PITCH: {
-      chan[c.chan].pitch=c.value;
-      chan[c.chan].freqChanged=true;
-      break;
-    }
-    case DIV_CMD_NOTE_PORTA: {
-      if (c.chan==csmChan) {
-        int destFreq=chan[c.chan].calcBaseFreq(c.value2);
-        bool return2=false;
-        if (destFreq>chan[c.chan].baseFreq) {
-          chan[c.chan].baseFreq+=c.value;
-          if (chan[c.chan].baseFreq>=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        } else {
-          chan[c.chan].baseFreq-=c.value;
-          if (chan[c.chan].baseFreq<=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        }
-        chan[c.chan].freqChanged=true;
-        if (return2) {
-          chan[c.chan].inPorta=false;
-          return 2;
-        }
-        break;
-      }
-      if (c.chan>(psgChanOffs-1) || parent->song.compatFlags.linearPitch) { // PSG
-        int destFreq=NOTE_FNUM_BLOCK(c.value2,11,chan[c.chan].state.block);
-        bool return2=false;
-        if (destFreq>chan[c.chan].baseFreq) {
-          chan[c.chan].baseFreq+=c.value;
-          if (chan[c.chan].baseFreq>=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        } else {
-          chan[c.chan].baseFreq-=c.value;
-          if (chan[c.chan].baseFreq<=destFreq) {
-            chan[c.chan].baseFreq=destFreq;
-            return2=true;
-          }
-        }
-        chan[c.chan].freqChanged=true;
-        if (return2) {
-          chan[c.chan].inPorta=false;
-          return 2;
-        }
-        break;
-      }
-      PLEASE_HELP_ME(chan[c.chan],chan[c.chan].state.block);
-      break;
-    }
-    case DIV_CMD_LEGATO: {
-      if (c.chan==csmChan) {
-        chan[c.chan].baseFreq=chan[c.chan].calcBaseFreq(c.value);
-      }
-      if (chan[c.chan].insChanged) {
-        DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_FM);
-        commitState(c.chan,ins);
-        chan[c.chan].insChanged=false;
-      }
-      chan[c.chan].baseFreq=NOTE_FNUM_BLOCK(c.value,11,chan[c.chan].state.block);
-      chan[c.chan].rawFreq=c.value&DIV_NOTE_RAW_FLAG;
-      chan[c.chan].freqChanged=true;
-      break;
-    }
-    case DIV_CMD_FM_EXTCH: {
-      if (extSys) {
-        if (extMode==(bool)c.value) break;
-        extMode=c.value;
-        immWrite(0x27,extMode?0x40:0);
-      }
-      break;
-    }
-    case DIV_CMD_FM_ALG: {
-      if (c.chan>2) break;
-      chan[c.chan].state.alg=c.value&7;
-      rWrite(ADDR_FB_ALG+chanOffs[c.chan],(chan[c.chan].state.alg&7)|(chan[c.chan].state.fb<<3));
-      for (int i=0; i<4; i++) {
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-        if (isMuted[c.chan] || !op.enable) {
-          rWrite(baseAddr+ADDR_TL,127);
-        } else {
-          if (KVS(c.chan,i)) {
-            rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[c.chan].outVol&0x7f,127));
-          } else {
-            rWrite(baseAddr+ADDR_TL,op.tl);
-          }
-        }
-      }
-      break;
-    }
-    case DIV_CMD_FM_FB: {
-      if (c.chan>2) break;
-      chan[c.chan].state.fb=c.value&7;
-      rWrite(chanOffs[c.chan]+ADDR_FB_ALG,(chan[c.chan].state.alg&7)|(chan[c.chan].state.fb<<3));
-      break;
-    }
-    case DIV_CMD_FM_MULT: {
-      if (c.chan>2) break;
-      unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-      DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-      op.mult=c.value2&15;
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      break;
-    }
-    case DIV_CMD_FM_TL: {
-      if (c.chan>2) break;
-      unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-      DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-      op.tl=c.value2;
-      if (isMuted[c.chan] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(c.chan,c.value)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[c.chan].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-      break;
-    }
-    case DIV_CMD_FM_AR: {
-      if (c.chan>2) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.ar=c.value2&31;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-        }
-      } else {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.ar=c.value2&31;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      }
-      break;
-    }
-    case DIV_CMD_FM_RS: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.rs=c.value2&3;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.rs=c.value2&3;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      }
-      break;
-    }
-    case DIV_CMD_FM_AM: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.am=c.value2&1;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.am=c.value2&1;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      }
-      break;
-    }
-    case DIV_CMD_FM_DR: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.dr=c.value2&31;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.dr=c.value2&31;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      }
-      break;
-    }
-    case DIV_CMD_FM_SL: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.sl=c.value2&15;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.sl=c.value2&15;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      }
-      break;
-    }
-    case DIV_CMD_FM_RR: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.rr=c.value2&15;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.rr=c.value2&15;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      }
-      break;
-    }
-    case DIV_CMD_FM_D2R: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.d2r=c.value2&31;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.d2r=c.value2&31;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      }
-      break;
-    }
-    case DIV_CMD_FM_DT: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.dt=c.value&7;
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.dt=c.value2&7;
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      }
-      break;
-    }
-    case DIV_CMD_FM_SSG: {
-      if (c.chan>=psgChanOffs) break;
-      if (c.value<0)  {
-        for (int i=0; i<4; i++) {
-          DivInstrumentFM::Operator& op=chan[c.chan].state.op[i];
-          op.ssgEnv=8^(c.value2&15);
-          unsigned short baseAddr=chanOffs[c.chan]|opOffs[i];
-          rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-        }
-      } else if (c.value<4) {
-        DivInstrumentFM::Operator& op=chan[c.chan].state.op[orderedOps[c.value]];
-        op.ssgEnv=8^(c.value2&15);
-        unsigned short baseAddr=chanOffs[c.chan]|opOffs[orderedOps[c.value]];
-        rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-      }
-      break;
-    }
-    case DIV_CMD_FM_OPMASK:
-      if (c.chan>=psgChanOffs) break;
-      switch (c.value>>4) {
-        case 1:
-        case 2:
-        case 3:
-        case 4:
-          chan[c.chan].opMask&=~(1<<((c.value>>4)-1));
-          if (c.value&15) {
-            chan[c.chan].opMask|=(1<<((c.value>>4)-1));
-          }
-          break;
-        default:
-          chan[c.chan].opMask=c.value&15;
-          break;
-      }
-      if (chan[c.chan].active) {
-        chan[c.chan].opMaskChanged=true;
-      }
-      break;
-    case DIV_CMD_FM_HARD_RESET:
-      if (c.chan>=psgChanOffs) break;
-      chan[c.chan].hardReset=c.value;
-      break;
-    case DIV_CMD_TEST_REG:
-      rWrite(c.value,c.value2);
-      break;
-    case DIV_CMD_MACRO_OFF:
-      chan[c.chan].std.mask(c.value,true);
-      break;
-    case DIV_CMD_MACRO_ON:
-      chan[c.chan].std.mask(c.value,false);
-      break;
-    case DIV_CMD_MACRO_RESTART:
-      chan[c.chan].std.restart(c.value);
-      break;
-    case DIV_CMD_GET_VOLMAX:
-      if (c.chan>(2+isCSM)) return 15;
-      return 127;
-      break;
-    case DIV_CMD_PRE_PORTA:
-      if (c.chan>(2+isCSM)) {
-        if (chan[c.chan].active && c.value2) {
-          if (parent->song.compatFlags.resetMacroOnPorta) chan[c.chan].macroInit(parent->getIns(chan[c.chan].ins,DIV_INS_FM));
-        }
-      }
-      chan[c.chan].inPorta=c.value;
-      break;
-    case DIV_CMD_PRE_NOTE:
-      break;
-    default:
-      //printf("WARNING: unimplemented command %d\n",c.cmd);
-      break;
-  }
-  return 1;
-}
-
-void DivPlatformYM2203::muteChannel(int ch, bool mute) {
-  isMuted[ch]=mute;
-  if (ch>(2+isCSM)) { // PSG
-    ay->muteChannel(ch-(3+isCSM),mute);
-    return;
-  }
-  for (int j=0; j<4; j++) {
-    unsigned short baseAddr=chanOffs[ch]|opOffs[j];
-    DivInstrumentFM::Operator& op=chan[ch].state.op[j];
-    if (isMuted[ch] || !op.enable) {
-      rWrite(baseAddr+ADDR_TL,127);
-    } else {
-      if (KVS(ch,j)) {
-        rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[ch].outVol&0x7f,127));
-      } else {
-        rWrite(baseAddr+ADDR_TL,op.tl);
-      }
-    }
-  }
-}
-
-void DivPlatformYM2203::forceIns() {
-  for (int i=0; i<3; i++) {
-    for (int j=0; j<4; j++) {
-      unsigned short baseAddr=chanOffs[i]|opOffs[j];
-      DivInstrumentFM::Operator& op=chan[i].state.op[j];
-      if (isMuted[i] || !op.enable) {
-        rWrite(baseAddr+ADDR_TL,127);
-      } else {
-        if (KVS(i,j)) {
-          rWrite(baseAddr+ADDR_TL,127-VOL_SCALE_LOG_BROKEN(127-op.tl,chan[i].outVol&0x7f,127));
-        } else {
-          rWrite(baseAddr+ADDR_TL,op.tl);
-        }
-      }
-      rWrite(baseAddr+ADDR_MULT_DT,(op.mult&15)|(dtTable[op.dt&7]<<4));
-      rWrite(baseAddr+ADDR_RS_AR,(op.ar&31)|(op.rs<<6));
-      rWrite(baseAddr+ADDR_AM_DR,(op.dr&31)|(op.am<<7));
-      rWrite(baseAddr+ADDR_DT2_D2R,op.d2r&31);
-      rWrite(baseAddr+ADDR_SL_RR,(op.rr&15)|(op.sl<<4));
-      rWrite(baseAddr+ADDR_SSG,op.ssgEnv&15);
-    }
-    rWrite(chanOffs[i]+ADDR_FB_ALG,(chan[i].state.alg&7)|(chan[i].state.fb<<3));
-    if (chan[i].active) {
-      chan[i].keyOn=true;
-      chan[i].freqChanged=true;
-    }
-  }
-  for (int i=(3+isCSM); i<(6+isCSM); i++) {
-    chan[i].insChanged=true;
-  }
-
-  ay->forceIns();
-  ay->flushWrites();
-  for (DivRegWrite& i: ay->getRegisterWrites()) {
-    if (i.addr>15) continue;
-    immWrite(i.addr&15,i.val);
-  }
-  ay->getRegisterWrites().clear();
-}
-
-SharedChannel* DivPlatformYM2203::getChanState(int ch) {
-  return &chan[ch];
-}
-
-DivMacroInt* DivPlatformYM2203::getChanMacroInt(int ch) {
-  if (ch>=(3+isCSM)) return ay->getChanMacroInt(ch-(3+isCSM));
-  return &chan[ch].std;
-}
-
-DivDispatchOscBuffer* DivPlatformYM2203::getOscBuffer(int ch) {
-  return oscBuf[ch];
-}
-
-unsigned char* DivPlatformYM2203::getRegisterPool() {
-  return regPool;
-}
-
-int DivPlatformYM2203::getRegisterPoolSize() {
-  return 256;
-}
-
-void DivPlatformYM2203::poke(unsigned int addr, unsigned short val) {
-  immWrite(addr,val);
-}
-
-void DivPlatformYM2203::poke(std::vector<DivRegWrite>& wlist) {
-  for (DivRegWrite& i: wlist) immWrite(i.addr,i.val);
-}
-
-void DivPlatformYM2203::softReset() {
-  // reset AY
-  immWrite(7,0x3f);
-  immWrite(8,0);
-  immWrite(9,0);
-  immWrite(10,0);
-
-  // reset OPN
-  for (int i=0; i<3; i++) { // set SL and RR to highest
-    immWrite(0x80+i,0xff);
-    immWrite(0x84+i,0xff);
-    immWrite(0x88+i,0xff);
-    immWrite(0x8c+i,0xff);
-  }
-  for (int i=0; i<3; i++) { // note off
-    immWrite(0x28,i);
-  }
-}
-
 void DivPlatformYM2203::reset() {
-  writes.clear();
-  memset(regPool,0,256);
-  if (dumpWrites) {
-    softReset();
-  }
+  DivPlatformOPN::reset();
+
   OPN2_Reset(&fm_nuked);
   OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
   fm->reset();
   memset(&fm_lle,0,sizeof(fmopna_t));
-  for (int i=0; i<7; i++) {
-    chan[i]=DivPlatformOPN::OPNChannel();
-    if (i==csmChan) chan[i].pitchTable=&csmPitchTable;
-    chan[i].std.setEngine(parent);
-  }
-  for (int i=0; i<3; i++) { // check back later / me from future: wha?
-    chan[i].vol=0x7f;
-    chan[i].outVol=0x7f;
-  }
-  for (int i=(3+isCSM); i<(6+isCSM); i++) {
-    chan[i].vol=0x0f;
-  }
-
-  for (int i=0; i<256; i++) {
-    oldWrites[i]=-1;
-    pendingWrites[i]=-1;
-  }
 
   if (useCombo==2) {
     fm_lle.input.cs=1;
@@ -1374,56 +553,10 @@ void DivPlatformYM2203::reset() {
     lastSH2=false;
     lastS=false;
   }
-
-  lastBusy=60;
-
-  delay=0;
-
-  extMode=false;
-
-  // set prescaler
-  immWrite(0x2d,0xff);
-  immWrite(prescale,0xff);
-
-  ay->reset();
-  ay->getRegisterWrites().clear();
-  ay->flushWrites();
 }
 
 int DivPlatformYM2203::getOutputCount() {
   return 1;
-}
-
-bool DivPlatformYM2203::keyOffAffectsArp(int ch) {
-  return (ch>2);
-}
-
-void DivPlatformYM2203::notifyInsChange(int ins) {
-  for (int i=0; i<7; i++) {
-    if (chan[i].ins==ins) {
-      chan[i].insChanged=true;
-    }
-  }
-  ay->notifyInsChange(ins);
-}
-
-void DivPlatformYM2203::notifyInsDeletion(void* ins) {
-  ay->notifyInsDeletion(ins);
-  for (int i=0; i<3; i++) {
-    chan[i].std.notifyInsDeletion((DivInstrument*)ins);
-  }
-}
-
-void DivPlatformYM2203::notifyPitchTable(int sample) {
-  csmPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0x400,true,parent->song.compatFlags.linearPitch);
-
-  ay->notifyPitchTable(sample);
-}
-
-unsigned int DivPlatformYM2203::getMaxFreq(int ch) {
-  if (ch==csmChan) return 0x3ff;
-  if (ch>=psgChanOffs) return 0xfff;
-  return 0x3fff;
 }
 
 void DivPlatformYM2203::setSkipRegisterWrites(bool value) {
@@ -1499,9 +632,7 @@ void DivPlatformYM2203::setFlags(const DivConfig& flags) {
       tfxRate=rate*2;
       break;
   }
-  for (int i=0; i<7; i++) {
-    oscBuf[i]->setRate(rate);
-  }
+  setOscRates(rate);
   immWrite(0x2d,0xff);
   immWrite(prescale,0xff);
   ay->setExtClockDiv(chipClock,ayDiv);
@@ -1511,34 +642,20 @@ void DivPlatformYM2203::setFlags(const DivConfig& flags) {
 }
 
 int DivPlatformYM2203::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-  ayFlags.set("chipType",1);
-  parent=p;
+  DivPlatformOPN::init(p,channels,sugRate,flags);
   dumpWrites=false;
   skipRegisterWrites=false;
-  for (int i=0; i<7; i++) {
-    isMuted[i]=false;
-    oscBuf[i]=new DivDispatchOscBuffer;
-  }
   fm=new ymfm::ym2203(iface);
   fm->set_fidelity(ymfm::OPN_FIDELITY_MIN);
-  // YM2149, 2MHz
-  ay=new DivPlatformAY8910(true,chipClock,ayDiv);
-  ay->setCore(0);
-  ay->init(p,3,sugRate,ayFlags);
-  ay->toggleRegisterDump(true);
   setFlags(flags);
 
   reset();
-  return 7;
+  return chanNum;
 }
 
 void DivPlatformYM2203::quit() {
-  for (int i=0; i<7; i++) {
-    delete oscBuf[i];
-  }
-  ay->quit();
-  delete ay;
   delete fm;
+  DivPlatformOPN::quit();
 }
 
 DivPlatformYM2203::~DivPlatformYM2203() {

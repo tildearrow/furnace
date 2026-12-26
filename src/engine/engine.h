@@ -63,10 +63,10 @@ class DivWorkPool;
 // we're not reaching 1.0 until we have export for all major systems.
 //
 // development/interim versions go by the format version, prepended with "dev".
-#define DIV_VERSION "dev260"
+#define DIV_VERSION "dev261"
 // format version.
 // this shall be bumped on each file format/breaking change.
-#define DIV_ENGINE_VERSION 260
+#define DIV_ENGINE_VERSION 261
 // for imports
 #define DIV_VERSION_MOD 0xff01
 #define DIV_VERSION_FC 0xff02
@@ -1204,6 +1204,18 @@ class DivEngine {
    */
   void swapChannels(int src, int dest);
   /**
+   * swap the contents of two channels on all sub-songs.
+   * @param src the first channel.
+   * @param dest the second channel.
+   */
+  void swapChannelsAll(int src, int dest);
+  /**
+   * copy a channel's contents to another on all sub-songs
+   * @param src the source channel.
+   * @param dest the destination channel.
+   */
+  void copyChannelAll(int src, int dest);
+  /**
    * destroy the contents of a channel.
    * @param ch the channel to wipe.
    */
@@ -1216,6 +1228,16 @@ class DivEngine {
    * @return whether we could. usually this fails when the change would exceed the channel limit.
    */
   bool sysChanCountChange(int firstChan, int before, int after);
+  /**
+   * handle conversion from one chip to another, including order and pattern data.
+   * this is called before sysChanCountChange().
+   */
+  void sysConversionPre(int firstChan, DivSystem fromSys, DivSystem toSys, int origChans, int newChans);
+  /**
+   * handle conversion from one chip to another, including order and pattern data.
+   * this is called after sysChanCountChange().
+   */
+  void sysConversionPost(int firstChan, DivSystem fromSys, DivSystem toSys, int origChans, int newChans);
 
   /**
    * recalculate patchbay.
@@ -1235,6 +1257,21 @@ class DivEngine {
    * @return true if legacy mode is detected and has been converted.
    */
   bool convertLegacySampleMode();
+
+  /**
+   * upgrade a legacy chip ID.
+   * this is similar to changeSystem() but doesn't re-initialize dispatch.
+   * internal function - do not use!
+   */
+  bool upgradeSystem(int index, DivSystem which, int newChanCount, bool specialCaseForNeoGeoCD=false);
+
+  /**
+   * upgrade legacy chip IDs to new ones.
+   * moves channel data around to compensate as well.
+   * internal function - do not use!
+   * @return whether the upgrade was successful. it may fail if the channel limit were to be exceeded.
+   */
+  bool upgradeSong();
 
   /**
    * swap two chips.
@@ -1716,6 +1753,15 @@ class DivEngine {
     // get sys definition
     static const DivSysDef* getSystemDef(DivSystem sys);
 
+    // get whether the system is legacy and must be upgraded
+    // returns an upgrade path with DIV_SYSTEM_NULL system if not
+    DivSysUpgradePath getSystemUpgradePath(DivSystem sys);
+
+    // get the parent system of a system.
+    // used to detect variants of a chip.
+    // returns a system, or DIV_SYSTEM_NULL if nothing
+    DivSystem getParentSystem(DivSystem sys);
+
     // get ROM export definition
     const DivROMExportDef* getROMExportDef(DivROMExportOptions opt);
     // check whether ROM export option is viable for current song
@@ -1724,9 +1770,6 @@ class DivEngine {
     // convert sample rate format
     int fileToDivRate(int frate);
     int divToFileRate(int drate);
-
-    // get effective sample rate
-    int getEffectiveSampleRate(int rate);
 
     // convert between old and new note/octave format
     short splitNoteToNote(short note, short octave);

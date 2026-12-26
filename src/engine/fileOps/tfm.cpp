@@ -552,7 +552,7 @@ bool DivEngine::loadTFMv1(unsigned char* file, size_t len) {
     ds.subsong[0]->hz=50;
     ds.systemLen=1;
 
-    ds.system[0]=DIV_SYSTEM_YM2612;
+    ds.system[0]=DIV_SYSTEM_YM2612_NEW;
     ds.compatFlags.loopModality=1;
 
     unsigned char speed=reader.readCNoRLE();
@@ -747,7 +747,7 @@ bool DivEngine::loadTFMv2(unsigned char* file, size_t len) {
     ds.subsong[0]->hz=50;
     ds.systemLen=1;
 
-    ds.system[0]=DIV_SYSTEM_YM2612;
+    ds.system[0]=DIV_SYSTEM_YM2612_NEW;
     ds.compatFlags.loopModality=1;
 
     unsigned char magic[8]={0};

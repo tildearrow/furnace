@@ -437,7 +437,7 @@ struct DivSong {
       systemPanFR[i]=0.0;
     }
     subsong.push_back(new DivSubSong);
-    system[0]=DIV_SYSTEM_YM2612;
+    system[0]=DIV_SYSTEM_YM2612_NEW;
     system[1]=DIV_SYSTEM_SMS;
     systemChans[0]=6;
     systemChans[1]=4;

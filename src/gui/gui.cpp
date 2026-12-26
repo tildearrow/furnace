@@ -797,39 +797,79 @@ void FurnaceGUI::autoDetectSystemIter(std::vector<FurnaceGUISysDef>& category, b
         for (std::pair<DivSystem,int> k: defCountMap) {
           logV("- %s: %d",e->getSystemName(k.first),k.second);
         }*/
-        for (std::pair<DivSystem,int> k: defCountMap) {
-          auto countI=sysCountMap.find(k.first);
-          if (countI==sysCountMap.cend()) {
-            isMatch=false;
-            break;
-          } else if (countI->second!=k.second) {
+
+        // NEW, with loop on sysCountMap.
+        for (std::pair<DivSystem,int> k: sysCountMap) {
+          int accumCount=0;
+
+          auto countI=defCountMap.find(k.first);
+          if (countI!=defCountMap.cend()) {
+            accumCount+=countI->second;
+          }
+
+          // also try with the parent system
+          DivSystem parentSys=e->getParentSystem(k.first);
+          if (parentSys!=DIV_SYSTEM_NULL) {
+            countI=defCountMap.find(parentSys);
+            if (countI!=defCountMap.cend()) {
+              accumCount+=countI->second;
+            }
+          }
+
+          if (accumCount<1 || accumCount!=k.second) {
+            //logV("FAIL: sys count not (%d!=%d)",accumCount,k.second);
             isMatch=false;
             break;
           }
 
           auto confI=sysConfMap.find(k.first);
           if (confI==sysConfMap.cend()) {
-            isMatch=false;
-            break;
+            DivSystem parentSys=e->getParentSystem(k.first);
+            if (parentSys!=DIV_SYSTEM_NULL) {
+              confI=sysConfMap.find(parentSys);
+              if (confI==sysConfMap.cend()) {
+                //logV("FAIL: no confI");
+                isMatch=false;
+                break;
+              }
+            } else {
+              //logV("FAIL: no confI no parent");
+              isMatch=false;
+              break;
+            }
           }
           DivConfig& sysDC=confI->second;
           auto defConfI=defConfMap.find(k.first);
           if (defConfI==defConfMap.cend()) {
-            isMatch=false;
-            break;
+            DivSystem parentSys=e->getParentSystem(k.first);
+            if (parentSys!=DIV_SYSTEM_NULL) {
+              defConfI=defConfMap.find(parentSys);
+              if (defConfI==defConfMap.cend()) {
+                //logV("FAIL: no defConfI");
+                isMatch=false;
+                break;
+              }
+            } else {
+              //logV("FAIL: no defConfI no parent");
+              isMatch=false;
+              break;
+            }
           }
           for (std::pair<String,String> l: defConfI->second.configMap()) {
             if (!sysDC.has(l.first)) {
+              //logV("FAIL: no key %s",l.first);
               isMatch=false;
               break;
             }
             if (sysDC.getString(l.first,"")!=l.second) {
+              //logV("FAIL: key %s not %s",l.first,l.second);
               isMatch=false;
               break;
             }
           }
           if (!isMatch) break;
         }
+
         if (isMatch) {
           logV("match found!");
           e->song.systemName=j.name;
@@ -8180,6 +8220,26 @@ bool FurnaceGUI::loop() {
       editString=NULL;
     }
 
+    if (pendingSysChangeIndex>=0) {
+      if (pendingSysChange!=DIV_SYSTEM_NULL) {
+        if (e->changeSystem(pendingSysChangeIndex,pendingSysChange,false)) {
+          MARK_MODIFIED;
+          recalcTimestamps=true;
+          if (e->song.autoSystem) {
+            autoDetectSystem();
+          }
+          updateWindowTitle();
+          updateROMExportAvail();
+        } else {
+          showError(fmt::sprintf(_("cannot switch mode! (%s)"),e->getLastError()));
+        }
+      } else {
+        showError(_("get with the program. we only like non-NULL systems!"));
+      }
+      pendingSysChange=DIV_SYSTEM_NULL;
+      pendingSysChangeIndex=-1;
+    }
+
     MEASURE_END(popup);
 
     // this is here for drawImage() to work correctly
@@ -9777,6 +9837,10 @@ FurnaceGUI::FurnaceGUI():
   fmPreviewOPZ(NULL),
   fmPreviewOPZInterface(NULL),
   editString(NULL),
+  pendingSysChange(DIV_SYSTEM_NULL),
+  pendingSysChangeIndex(-2),
+  displaySoftPCMSel(false),
+  pendingSoftPCMSelIndex(0),
   pendingRawSampleDepth(8),
   pendingRawSampleChannels(1),
   pendingRawSampleRate(32000),

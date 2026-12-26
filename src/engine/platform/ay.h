@@ -105,8 +105,8 @@ class DivPlatformAY8910: public DivDispatch {
         konCycles(0),
         fixedFreq(0) {}
     };
-    Channel chan[3];
-    bool isMuted[3];
+    Channel chan[4];
+    bool isMuted[4];
     struct QueuedWrite {
       unsigned short addr;
       unsigned char val;

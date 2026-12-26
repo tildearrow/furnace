@@ -681,6 +681,8 @@ void DivPlatformAY8910::tick(bool sysTick) {
 }
 
 int DivPlatformAY8910::dispatch(DivCommand c) {
+  // temporary accommodation until envelope channel is up and working.
+  if (c.chan>=3) return 0;
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
       DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_AY);
@@ -965,6 +967,9 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
 
 void DivPlatformAY8910::muteChannel(int ch, bool mute) {
   isMuted[ch]=mute;
+
+  if (ch>=3) return;
+
   if (isMuted[ch]) {
     rWrite(0x08+ch,0);
   } else if (chan[ch].active && (chan[ch].nextPSGMode.val&8)) {
@@ -979,7 +984,7 @@ void DivPlatformAY8910::muteChannel(int ch, bool mute) {
 }
 
 void DivPlatformAY8910::forceIns() {
-  for (int i=0; i<3; i++) {
+  for (int i=0; i<4; i++) {
     chan[i].curPSGMode.val&=~8;
     chan[i].nextPSGMode.val&=~8;
     chan[i].insChanged=true;
@@ -1008,6 +1013,7 @@ DivSamplePos DivPlatformAY8910::getSamplePos(int ch) {
 }
 
 DivDispatchOscBuffer* DivPlatformAY8910::getOscBuffer(int ch) {
+  if (ch>=3) return NULL;
   return oscBuf[ch];
 }
 
@@ -1047,7 +1053,7 @@ void DivPlatformAY8910::reset() {
   while (!writes.empty()) writes.pop();
   ay->device_reset();
   memset(regPool,0,16);
-  for (int i=0; i<3; i++) {
+  for (int i=0; i<4; i++) {
     chan[i]=DivPlatformAY8910::Channel(parent->song.compatFlags.linearPitch);
     chan[i].pitchTable=&pitchTable;
     chan[i].std.setEngine(parent);
@@ -1102,20 +1108,21 @@ bool DivPlatformAY8910::getLegacyAlwaysSetVolume() {
 }
 
 void DivPlatformAY8910::notifyInsDeletion(void* ins) {
-  for (int i=0; i<3; i++) {
+  for (int i=0; i<4; i++) {
     chan[i].std.notifyInsDeletion((DivInstrument*)ins);
   }
 }
 
 void DivPlatformAY8910::notifyPitchTable(int sample) {
-  samplePitchTable.update<Channel>(chan,3,parent->song.tuning,chipClock,CHIP_DIVIDER,0xfff,true,parent->song.compatFlags.linearPitch,sample);
+  samplePitchTable.update<Channel>(chan,4,parent->song.tuning,chipClock,CHIP_DIVIDER,0xfff,true,parent->song.compatFlags.linearPitch,sample);
   if (sample==-1) {
     pitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0xfff,true,parent->song.compatFlags.linearPitch);
   }
 }
 
 unsigned int DivPlatformAY8910::getMaxFreq(int ch) {
-  // the envelope does support going up to $FFFF. update once you implement separate envelope channel.
+  // the envelope does support going up to $FFFF
+  if (ch>=3) return 0xffff;
   return 0xfff;
 }
 
@@ -1259,8 +1266,10 @@ int DivPlatformAY8910::init(DivEngine* p, int channels, int sugRate, const DivCo
   samplePitchTable.init(parent);
   dumpWrites=false;
   skipRegisterWrites=false;
-  for (int i=0; i<3; i++) {
+  for (int i=0; i<4; i++) {
     isMuted[i]=false;
+  }
+  for (int i=0; i<3; i++) {
     oscBuf[i]=new DivDispatchOscBuffer;
   }
   ay=NULL;
@@ -1274,5 +1283,5 @@ void DivPlatformAY8910::quit() {
     delete oscBuf[i];
   }
   if (ay!=NULL) delete ay;
-  samplePitchTable.destroy<Channel>(chan,3);
+  samplePitchTable.destroy<Channel>(chan,4);
 }

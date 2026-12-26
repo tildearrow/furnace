@@ -28,112 +28,82 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
   );
   ENTRY(
     _("Yamaha YM2203 (OPN)"), {
-      CH(DIV_SYSTEM_YM2203, 1.0f, 0, "clockSel=3")
+      CH(DIV_SYSTEM_YM2203_NEW, 1.0f, 0, "clockSel=3")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2203 (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2203_EXT, 1.0f, 0, "clockSel=3")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM2203 (CSM)"), {
-        CH(DIV_SYSTEM_YM2203_CSM, 1.0f, 0, "clockSel=3")
+        CH(DIV_SYSTEM_YM2203_EXT_NEW, 1.0f, 0, "clockSel=3")
       }
     );
   ENTRY(
     _("Yamaha YM2608 (OPNA)"), {
-      CH(DIV_SYSTEM_YM2608, 1.0f, 0, "")
+      CH(DIV_SYSTEM_YM2608_NEW, 1.0f, 0, "")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2608 (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2608_EXT, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM2608 (CSM)"), {
-        CH(DIV_SYSTEM_YM2608_CSM, 1.0f, 0, "")
+        CH(DIV_SYSTEM_YM2608_EXT_NEW, 1.0f, 0, "")
       }
     );
   ENTRY(
     _("Yamaha YM2610 (OPNB)"), {
-      CH(DIV_SYSTEM_YM2610_FULL, 1.0f, 0, "")
+      CH(DIV_SYSTEM_YM2610_NEW, 1.0f, 0, "")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2610 (extended channel 2)"), {
-        CH(DIV_SYSTEM_YM2610_FULL_EXT, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM2610 (CSM)"), {
-        CH(DIV_SYSTEM_YM2610_CSM, 1.0f, 0, "")
+        CH(DIV_SYSTEM_YM2610_EXT_NEW, 1.0f, 0, "")
       }
     );
   ENTRY(
     _("Yamaha YM2610B (OPNB2)"), {
-      CH(DIV_SYSTEM_YM2610B, 1.0f, 0, "")
+      CH(DIV_SYSTEM_YM2610B_NEW, 1.0f, 0, "")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2610B (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2610B_EXT, 1.0f, 0, "")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM2610B (CSM)"), {
-        CH(DIV_SYSTEM_YM2610B_CSM, 1.0f, 0, "")
+        CH(DIV_SYSTEM_YM2610B_EXT_NEW, 1.0f, 0, "")
       }
     );
   ENTRY(
     _("Yamaha YM2612 (OPN2)"), {
-      CH(DIV_SYSTEM_YM2612, 1.0f, 0, "chipType=1")
+      CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=1")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM2612 (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2612_EXT, 1.0f, 0, "chipType=1")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM2612 (OPN2) CSM"), {
-        CH(DIV_SYSTEM_YM2612_CSM, 1.0f, 0, "chipType=1")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=1")
       }
     );
     SUB_ENTRY(
       _("Yamaha YM2612 (OPN2) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM, 1.0f, 0, "chipType=1")
+        CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=1", 7)
       }
     );
     SUB_ENTRY(
       _("Yamaha YM2612 (extended channel 3) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM_EXT, 1.0f, 0, "chipType=1")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=1", 11)
       }
     );
   ENTRY(
     _("Yamaha YMF276 (OPN2L)"), {
-      CH(DIV_SYSTEM_YM2612, 1.0f, 0, "chipType=2")
+      CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=2")
     }
   );
     SUB_ENTRY(
       _("Yamaha YMF276 (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2612_EXT, 1.0f, 0, "chipType=2")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YMF276 (OPN2L) CSM"), {
-        CH(DIV_SYSTEM_YM2612_CSM, 1.0f, 0, "chipType=2")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=2")
       }
     );
     SUB_ENTRY(
       _("Yamaha YMF276 (OPN2L) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM, 1.0f, 0, "chipType=2")
+        CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=2", 7)
       }
     );
     SUB_ENTRY(
       _("Yamaha YMF276 (extended channel 3) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM_EXT, 1.0f, 0, "chipType=2")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=2", 11)
       }
     );
   ENTRY(
@@ -142,7 +112,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM2413 (drums mode)"), {
+      _("Yamaha YM2413 (OPLL) (drums mode)"), {
         CH(DIV_SYSTEM_OPLL_DRUMS, 1.0f, 0, "")
       }
     );
@@ -153,27 +123,22 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
   );
   ENTRY(
     _("Yamaha YM3438 (OPN2C)"), {
-      CH(DIV_SYSTEM_YM2612, 1.0f, 0, "chipType=0")
+      CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=0")
     }
   );
     SUB_ENTRY(
       _("Yamaha YM3438 (extended channel 3)"), {
-        CH(DIV_SYSTEM_YM2612_EXT, 1.0f, 0, "chipType=0")
-      }
-    );
-    SUB_ENTRY(
-      _("Yamaha YM3438 (OPN2C) CSM"), {
-        CH(DIV_SYSTEM_YM2612_CSM, 1.0f, 0, "chipType=0")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=0")
       }
     );
     SUB_ENTRY(
       _("Yamaha YM3438 (OPN2C) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM, 1.0f, 0, "chipType=0")
+        CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, "chipType=0", 7)
       }
     );
     SUB_ENTRY(
       _("Yamaha YM3438 (extended channel 3) with DualPCM"), {
-        CH(DIV_SYSTEM_YM2612_DUALPCM_EXT, 1.0f, 0, "chipType=0")
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, "chipType=0", 11)
       }
     );
   ENTRY(
@@ -182,7 +147,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM3526 (drums mode)"), {
+      _("Yamaha YM3526 (OPL) (drums mode)"), {
         CH(DIV_SYSTEM_OPL_DRUMS, 1.0f, 0, "")
       }
     );
@@ -202,7 +167,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YM3812 (drums mode)"), {
+      _("Yamaha YM3812 (OPL2) (drums mode)"), {
         CH(DIV_SYSTEM_OPL2_DRUMS, 1.0f, 0, "")
       }
     );
@@ -212,7 +177,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YMF262 (drums mode)"), {
+      _("Yamaha YMF262 (OPL3) (drums mode)"), {
         CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, "")
       }
     );
@@ -225,7 +190,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      _("Yamaha YMF289B (drums mode)"), {
+      _("Yamaha YMF289B (OPL3-L) (drums mode)"), {
         CH(DIV_SYSTEM_OPL3_DRUMS, 1.0f, 0, 
            "clockSel=5\n"
            "chipType=1\n"
@@ -243,7 +208,7 @@ void initSystemPresetsFM(std::vector<FurnaceGUISysCategory>& sysCategories) {
     }
   );
     SUB_ENTRY(
-      "Yamaha YMF278B (drums mode)", {
+      "Yamaha YMF278B (OPL4) (drums mode)", {
         CH(DIV_SYSTEM_OPL4_DRUMS, 1.0f, 0, "")
       }
     );

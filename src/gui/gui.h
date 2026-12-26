@@ -1886,6 +1886,12 @@ class FurnaceGUI {
   String* editString;
   SDL_Event userEvent;
 
+  DivSystem pendingSysChange;
+  int pendingSysChangeIndex;
+
+  bool displaySoftPCMSel;
+  int pendingSoftPCMSelIndex;
+
   String pendingRawSample;
   int pendingRawSampleDepth, pendingRawSampleChannels, pendingRawSampleRate;
   bool pendingRawSampleUnsigned, pendingRawSampleBigEndian, pendingRawSampleSwapNibbles, pendingRawSampleReplace;

@@ -23,16 +23,12 @@
 #include "fmshared_OPN.h"
 #include "../engine.h"
 #include "../../ta-log.h"
-#include "ay.h"
 #include "sound/ymfm/ymfm.h"
 #include "sound/ymfm/ymfm_opn.h"
 #include <string.h>
 extern "C" {
 #include "../../../extern/YM2608-LLE/fmopna_2610.h"
 }
-
-#define CHIP_FREQBASE fmFreqBase
-#define CHIP_DIVIDER fmDivBase
 
 class DivYM2610Interface: public DivOPNInterface {
   public:
@@ -47,14 +43,9 @@ class DivYM2610Interface: public DivOPNInterface {
 
 class DivPlatformYM2610Base: public DivPlatformOPN {
   protected:
-    OPNChannelStereo chan[17];
-    DivDispatchOscBuffer* oscBuf[17];
-    bool isMuted[17];
-
     ym3438_t fm_nuked;
     ymfm::ym2610b* fm;
     ymfm::ym2610b::output_data fmout;
-    DivPlatformAY8910* ay;
     fmopna_2610_t fm_lle;
     DivPitchTableManager samplePitchTable;
     unsigned int dacVal;
@@ -74,83 +65,18 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     size_t adpcmBMemLen;
     DivYM2610Interface iface;
 
-    unsigned int* sampleOffA;
-    unsigned int* sampleOffB;
-
-    bool extMode, noExtMacros, sharedExtBlock;
-
-    bool* sampleLoaded[2];
-
-    unsigned char writeADPCMAOff, writeADPCMAOn;
-    int globalADPCMAVolume;
-
     DivMemoryComposition memCompoA;
     DivMemoryComposition memCompoB;
-
-    double NOTE_OPNB(int ch, int note) {
-      if (ch>=adpcmBChanOffs) { // ADPCM
-        chan[ch].rawFreq=note&DIV_NOTE_RAW_FLAG;
-        if (chan[ch].rawFreq) {
-          return note&(~DIV_NOTE_RAW_FLAG);
-        }
-        return NOTE_ADPCMB(note);
-      } else if (ch>=psgChanOffs) { // PSG
-        // not used.
-        //return NOTE_PERIODIC(note);
-      }
-      // FM
-      return NOTE_FNUM_BLOCK(note,11,chan[ch].state.block);
-    }
-    double NOTE_ADPCMB(int note) {
-      if (chan[adpcmBChanOffs].sample>=0 && chan[adpcmBChanOffs].sample<parent->song.sampleLen) {
-        double off=65535.0*(double)(parent->getSample(chan[adpcmBChanOffs].sample)->centerRate)/parent->getCenterRate();
-        return parent->calcBaseFreq((double)chipClock/144,off,note,false);
-      }
-      return 0;
-    }
 
   public:
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
       ay->fillStream(stream,sRate,len);
     }
 
-    void softReset() {
-      // reset AY
-      immWrite(7,0x3f);
-      immWrite(8,0);
-      immWrite(9,0);
-      immWrite(10,0);
-
-      // reset OPN
-      for (int i=0; i<3; i++) { // set SL and RR to highest
-        immWrite(0x80+i,0xff);
-        immWrite(0x84+i,0xff);
-        immWrite(0x88+i,0xff);
-        immWrite(0x8c+i,0xff);
-      }
-      for (int i=0; i<3; i++) { // note off
-        immWrite(0x28,i);
-      }
-
-      // reset OPN2
-      for (int i=0; i<3; i++) { // set SL and RR to highest
-        immWrite(0x180+i,0xff);
-        immWrite(0x184+i,0xff);
-        immWrite(0x188+i,0xff);
-        immWrite(0x18c+i,0xff);
-      }
-      for (int i=0; i<3; i++) { // note off
-        immWrite(0x28,4+i);
-      }
-
-      // reset sample
-      immWrite(0x100,0xbf);
-    }
-
     void reset() {
-      writeADPCMAOff=0;
-      writeADPCMAOn=0;
-      globalADPCMAVolume=0x3f;
+      DivPlatformOPN::reset();
+
+      fm->reset();
 
       OPN2_Reset(&fm_nuked);
       OPN2_SetChipType(&fm_nuked,ym3438_mode_opn);
@@ -212,30 +138,15 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       ay->flushWrites();
     }
 
-    void muteChannel(int ch, bool mute) {
-      isMuted[ch]=mute;
-      if (ch>=adpcmBChanOffs) { // ADPCM-B
-        immWrite(0x11,isMuted[ch]?0:(chan[ch].pan<<6));
-      }
-      if (ch>=adpcmAChanOffs) { // ADPCM-A
-        immWrite(0x108+(ch-adpcmAChanOffs),isMuted[ch]?0:((chan[ch].pan<<6)|chan[ch].outVol));
-        return;
-      }
-      if (ch>=psgChanOffs) { // PSG
-        ay->muteChannel(ch-psgChanOffs,mute);
-        return;
-      }
-    }
-
     int getOutputCount() {
       return 2;
     }
 
     int getSampleGroup(int chan=0) {
-      if (chan>=adpcmBChanOffs) { // ADPCM-B
+      if (chTypes[chan]==OPN_CH_ADPCM_B) { // ADPCM-B
         return 2;
       }
-      if (chan>=adpcmAChanOffs) { // ADPCM-A
+      if (chTypes[chan]==OPN_CH_ADPCM_A) { // ADPCM-A
         return 1;
       }
       return 0;
@@ -370,9 +281,7 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
         rate=fm->sample_rate(chipClock);
       }
       tfxRate=rate*4;
-      for (int i=0; i<17; i++) {
-        oscBuf[i]->setRate(rate);
-      }
+      setOscRates(rate);
 
       ay->setExtClockDiv(chipClock,32);
       ay->setFlags(ayFlags);
@@ -381,14 +290,9 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
     }
 
     int init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
-      parent=p;
-      ayFlags.set("chipType",1);
+      DivPlatformOPN::init(p,channels,sugRate,flags);
       dumpWrites=false;
       skipRegisterWrites=false;
-      for (int i=0; i<17; i++) {
-        isMuted[i]=false;
-        oscBuf[i]=new DivDispatchOscBuffer;
-      }
       adpcmAMem=new unsigned char[getSampleMemCapacity(0)];
       adpcmAMemLen=0;
       adpcmBMem=new unsigned char[getSampleMemCapacity(1)];
@@ -397,37 +301,20 @@ class DivPlatformYM2610Base: public DivPlatformOPN {
       iface.adpcmBMem=adpcmBMem;
       fm=new ymfm::ym2610b(iface);
       fm->set_fidelity(ymfm::OPN_FIDELITY_MED);
-      // YM2149, 2MHz
-      ay=new DivPlatformAY8910(true,chipClock,32,144);
-      ay->setCore(0);
-      ay->init(p,3,sugRate,ayFlags);
-      ay->toggleRegisterDump(true);
       setFlags(flags);
       return 0;
     }
 
     void quit() {
-      for (int i=0; i<17; i++) {
-        delete oscBuf[i];
-      }
-      ay->quit();
-      delete ay;
       delete[] adpcmAMem;
       delete[] adpcmBMem;
+      DivPlatformOPN::quit();
     }
 
-    DivPlatformYM2610Base(int ext, int psg, int adpcmA, int adpcmB, int chanCount):
-      DivPlatformOPN(ext,psg,adpcmA,adpcmB,chanCount,9437184.0, 72, 32, false, 16) {
-      sampleOffA=new unsigned int[32768];
-      sampleOffB=new unsigned int[32768];
-      sampleLoaded[0]=new bool[32768];
-      sampleLoaded[1]=new bool[32768];
+    DivPlatformYM2610Base(const std::initializer_list<OPNChannelDef>& chDef):
+      DivPlatformOPN(DivPlatformOPN::OPN_YM2610,chDef,9437184.0, 72, 32) {
     }
     ~DivPlatformYM2610Base() {
-      delete[] sampleOffA;
-      delete[] sampleOffB;
-      delete[] sampleLoaded[0];
-      delete[] sampleLoaded[1];
     }
 };
 

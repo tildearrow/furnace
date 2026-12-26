@@ -26,41 +26,8 @@ extern "C" {
 #include "../../../extern/YMF276-LLE/fmopn2.h"
 }
 
-class DivPlatformGenesis: public DivPlatformOPN {
+class DivPlatformYM2612: public DivPlatformOPN {
   protected:
-    const unsigned short chanOffs[6]={
-      0x00, 0x01, 0x02, 0x100, 0x101, 0x102
-    };
-
-    const unsigned char konOffs[6]={
-      0, 1, 2, 4, 5, 6
-    };
-
-    struct Channel: public FMChannelStereo {
-      bool dacMode;
-      int dacPeriod;
-      int dacRate;
-      unsigned int dacPos;
-      int dacSample;
-      int dacDelay;
-      bool dacDirection;
-      bool setPos;
-      signed char dacOutput;
-      Channel(bool linear=true):
-        FMChannelStereo(linear),
-        dacMode(false),
-        dacPeriod(0),
-        dacRate(0),
-        dacPos(0),
-        dacSample(-1),
-        dacDelay(0),
-        dacDirection(false),
-        setPos(false),
-        dacOutput(0) {}
-    };
-    Channel chan[10];
-    DivDispatchOscBuffer* oscBuf[10];
-    bool isMuted[10];
     ym3438_t fm;
     fmopn2_t fm_276;
 
@@ -68,11 +35,9 @@ class DivPlatformGenesis: public DivPlatformOPN {
     ymfm::ym2612::output_data out_ymfm;
     DivOPNInterface iface;
 
-    DivPitchTableManager samplePitchTable;
-
     int softPCMTimer;
 
-    bool extMode, softPCM, noExtMacros, sharedExtBlock, canWriteDAC, msw;
+    bool softPCM, canWriteDAC, msw;
     unsigned char useYMFM;
     unsigned char chipType;
     short dacWrite;
@@ -82,16 +47,12 @@ class DivPlatformGenesis: public DivPlatformOPN {
     int lleOscData[6];
     int dacShifter, o_lro, o_bco;
 
-    int interruptSim;
-    int interruptSimCycles;
-  
     unsigned char dacVolTable[128];
   
     friend void putDispatchChip(void*,int);
     friend void putDispatchChan(void*,int,int);
 
     inline void processDAC(int iRate);
-    inline void commitState(int ch, DivInstrument* ins);
     inline void acquire276OscSub(int h);
     void acquire_nuked(short** buf, size_t len);
     void acquire_nuked276(short** buf, size_t len);
@@ -102,39 +63,31 @@ class DivPlatformGenesis: public DivPlatformOPN {
   public:
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    int dispatch(DivCommand c);
-    SharedChannel* getChanState(int chan);
-    DivMacroInt* getChanMacroInt(int ch);
-    virtual unsigned short getPan(int chan);
     DivSamplePos getSamplePos(int ch);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
-    virtual int mapVelocity(int ch, float vel);
-    unsigned char* getRegisterPool();
-    int getRegisterPoolSize();
-    void softReset();
     void reset();
-    void forceIns();
-    void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
     int getOutputCount();
     void setYMFM(unsigned char use);
-    bool keyOffAffectsArp(int ch);
-    bool keyOffAffectsPorta(int ch);
     float getPostAmp();
-    void toggleRegisterDump(bool enable);
     void setFlags(const DivConfig& flags);
-    void notifyInsChange(int ins);
-    virtual void notifyInsDeletion(void* ins);
-    void notifyPitchTable(int sample=-1);
-    unsigned int getMaxFreq(int ch);
     void setSoftPCM(bool value);
     int getPortaFloor(int ch);
-    void poke(unsigned int addr, unsigned short val);
-    void poke(std::vector<DivRegWrite>& wlist);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformGenesis():
-      DivPlatformOPN(2, 6, 6, 6, 6, 9437184.0, 72, 32, false, 7) {}
-    ~DivPlatformGenesis();
+    DivPlatformYM2612(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_FM,     2},
+      {OPN_CH_FM,     3},
+      {OPN_CH_FM,     4},
+      {OPN_CH_FM_DAC, 5},
+      {OPN_CH_FM_DAC, 6},
+      {OPN_CH_CSM,    7}
+    }):
+      DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2612,
+        chDef,
+        9437184.0, 72, 32
+      ) {}
+    ~DivPlatformYM2612();
 };
 #endif

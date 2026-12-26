@@ -24,68 +24,31 @@
 #include "../../../extern/opn/ym3438.h"
 #include "sound/ymfm/ymfm_opn.h"
 
-#define PLEASE_HELP_ME(_targetChan,blk) \
-  int boundaryBottom=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,60,false); \
-  int boundaryTop=parent->calcBaseFreq(chipClock,CHIP_FREQBASE,72,false); \
-  int destFreq=NOTE_FNUM_BLOCK(c.value2,11,blk); \
-  int newFreq; \
-  bool return2=false; \
-  if (_targetChan.portaPause) { \
-    if (parent->song.compatFlags.oldOctaveBoundary) { \
-      if ((_targetChan.portaPauseFreq&0xf800)>(_targetChan.baseFreq&0xf800)) { \
-        _targetChan.baseFreq=((_targetChan.baseFreq&0x7ff)>>1)|(_targetChan.portaPauseFreq&0xf800); \
-      } else { \
-        _targetChan.baseFreq=((_targetChan.baseFreq&0x7ff)<<1)|(_targetChan.portaPauseFreq&0xf800); \
-      } \
-      c.value*=2; \
-    } else { \
-      _targetChan.baseFreq=_targetChan.portaPauseFreq; \
-    } \
-  } \
-  if (destFreq>_targetChan.baseFreq) { \
-    newFreq=_targetChan.baseFreq+c.value; \
-    if (newFreq>=destFreq) { \
-      newFreq=destFreq; \
-      return2=true; \
-    } \
-  } else { \
-    newFreq=_targetChan.baseFreq-c.value; \
-    if (newFreq<=destFreq) { \
-      newFreq=destFreq; \
-      return2=true; \
-    } \
-  } \
-  /* check for octave boundary */ \
-  /* what the heck! */ \
-  if (!_targetChan.portaPause) { \
-    if ((newFreq&0x7ff)>boundaryTop && (newFreq&0xf800)<0x3800) { \
-      if (parent->song.compatFlags.fbPortaPause) { \
-        _targetChan.portaPauseFreq=(boundaryBottom)|((newFreq+0x800)&0xf800); \
-        _targetChan.portaPause=true; \
-        break; \
-      } else { \
-        newFreq=((newFreq&0x7ff)>>1)|((newFreq+0x800)&0xf800); \
-      } \
-    } \
-    if ((newFreq&0x7ff)<boundaryBottom && (newFreq&0xf800)>0) { \
-      if (parent->song.compatFlags.fbPortaPause) { \
-        _targetChan.portaPauseFreq=newFreq=(boundaryTop-1)|((newFreq-0x800)&0xf800); \
-        _targetChan.portaPause=true; \
-        break; \
-      } else { \
-        newFreq=((newFreq&0x7ff)<<1)|((newFreq-0x800)&0xf800); \
-      } \
-    } \
-  } \
-  _targetChan.portaPause=false; \
-  _targetChan.freqChanged=true; \
-  _targetChan.baseFreq=newFreq; \
-  if (return2) { \
-    _targetChan.inPorta=false; \
-    return 2; \
-  }
+#include <initializer_list>
+
+#include "ay.h"
 
 #define IS_EXTCH_MUTED (isOpMuted[0] && isOpMuted[1] && isOpMuted[2] && isOpMuted[3])
+
+#define OPN_OSCBUF_BEGIN_ALL(_len) \
+  for (int _x=0; _x<6; _x++) { \
+    oscBuf[_x]->begin(_len); \
+    oscBufA[_x]->begin(_len); \
+  } \
+  for (int _x=0; _x<3; _x++) { \
+    oscBufSSG[_x]->begin(_len); \
+  } \
+  oscBufB[0]->begin(_len);
+
+#define OPN_OSCBUF_END_ALL(_len) \
+  for (int _x=0; _x<6; _x++) { \
+    oscBuf[_x]->end(_len); \
+    oscBufA[_x]->end(_len); \
+  } \
+  for (int _x=0; _x<3; _x++) { \
+    oscBufSSG[_x]->end(_len); \
+  } \
+  oscBufB[0]->end(_len);
 
 class DivOPNInterface: public ymfm::ymfm_interface {
   int setA, setB;
@@ -100,8 +63,36 @@ class DivOPNInterface: public ymfm::ymfm_interface {
       countB(0) {}
 };
 
+enum OPNChannelType {
+  OPN_CH_FM=0,
+  OPN_CH_EXTCH,
+  OPN_CH_PSG,
+  OPN_CH_ADPCM_A, // or RSS
+  OPN_CH_ADPCM_B,
+  OPN_CH_FM_DAC,
+  OPN_CH_CSM
+};
+
+/**
+ * TODO: the big OPN refactor.
+ * this class should be capable of handling:
+ * - FM
+ * - SSG (through DivPlatformAY)
+ * - CSM
+ * - ExtCh
+ * - fixed rate samples, both RSS and customizable (ADPCM-A) type
+ * - ADPCM-B
+ * - software PCM (for OPN2 DAC)
+ * the subclasses shall define which channels do what, and this class will do the heavy lifting.
+ */
+
 class DivPlatformOPN: public DivPlatformFMBase {
   protected:
+    // register base addresses
+    // the format is xxxxoocc, where:
+    // - xxxx is the register
+    // - oo is the operator (in 0, 2, 1, 3 order)
+    // - cc is the channel (3 is not a valid channel)
     const unsigned short ADDR_MULT_DT=0x30;
     const unsigned short ADDR_TL=0x40;
     const unsigned short ADDR_RS_AR=0x50;
@@ -109,18 +100,46 @@ class DivPlatformOPN: public DivPlatformFMBase {
     const unsigned short ADDR_DT2_D2R=0x70;
     const unsigned short ADDR_SL_RR=0x80;
     const unsigned short ADDR_SSG=0x90;
+    // channel register format: xxxxxxcc
     const unsigned short ADDR_FREQ=0xa0;
     const unsigned short ADDR_FREQH=0xa4;
     const unsigned short ADDR_FB_ALG=0xb0;
     const unsigned short ADDR_LRAF=0xb4;
 
+    // channel base addresses
+    const unsigned short chanOffs[6]={
+      0x00, 0x01, 0x02, 0x100, 0x101, 0x102
+    };
+
+    // channel indexes for the key-on register
+    const unsigned char konOffs[6]={
+      0, 1, 2, 4, 5, 6
+    };
+
+    // operator base addresses, in 0-2-1-3 order
     const unsigned short opOffs[4]={
       0x00, 0x04, 0x08, 0x0c
     };
 
     struct OPNChannel: public FMChannel {
+      // SSG
       unsigned char psgMode, autoEnvNum, autoEnvDen;
+      // ADPCM
       int sample, macroVolMul;
+
+      // OPN2
+      bool dacMode;
+      int dacPeriod;
+      int dacRate;
+      unsigned int dacPos;
+      int dacSample;
+      int dacDelay;
+      bool dacDirection;
+      bool setPos;
+      signed char dacOutput;
+
+      // OPN
+      int portaPauseFreq;
 
       OPNChannel(bool linear=true):
         FMChannel(linear),
@@ -128,117 +147,209 @@ class DivPlatformOPN: public DivPlatformFMBase {
         autoEnvNum(0),
         autoEnvDen(0),
         sample(-1),
-        macroVolMul(255) {}
+        macroVolMul(255),
+        dacMode(false),
+        dacPeriod(0),
+        dacRate(0),
+        dacPos(0),
+        dacSample(-1),
+        dacDelay(0),
+        dacDirection(false),
+        setPos(false),
+        dacOutput(0),
+        portaPauseFreq(0) {}
     };
 
-    struct OPNChannelStereo: public OPNChannel {
-      unsigned char pan;
-      OPNChannelStereo(bool linear=true):
-        OPNChannel(linear),
-        pan(3) {}
-    };
-
-    struct OPNOpChannel: public SharedChannel {
-      unsigned char freqH, freqL;
-      int portaPauseFreq;
-      signed char konCycles;
+    struct OPNOpChannel: public OPNChannel {
       unsigned char block;
-      bool mask, hardReset;
+      bool mask;
       OPNOpChannel(bool linear=true):
-        SharedChannel(0,linear),
-        freqH(0),
-        freqL(0),
-        portaPauseFreq(0),
-        konCycles(0),
+        OPNChannel(linear),
         block(0),
-        mask(true),
-        hardReset(false) {}
+        mask(true) {}
     };
 
-    struct OPNOpChannelStereo: public OPNOpChannel {
-    unsigned char pan;
-      OPNOpChannelStereo(bool linear=true):
-        OPNOpChannel(linear),
-        pan(3) {}
+    struct OPNChannelDef {
+      OPNChannelType type;
+      signed char subIndex;
+
+      OPNChannelDef(OPNChannelType t, signed char sub):
+        type(t),
+        subIndex(sub) {}
+    };
+    
+    enum OPNChipType {
+      OPN_YM2203,
+      OPN_YM2608,
+      OPN_YM2610,
+      OPN_YM2610B,
+      OPN_YM2612
     };
 
-    int extChanOffs, psgChanOffs, adpcmAChanOffs, adpcmBChanOffs, chanNum; // i really wanted to keep this constant...
+    // shared channels
+    OPNChannel chan[20];
+    OPNChannel adpcmAChan[6];
+    OPNChannel adpcmBChan[1];
+    OPNChannel csmChanActual[1];
+    DivDispatchOscBuffer* oscBuf[20];
+    DivDispatchOscBuffer* oscBufSSG[3];
+    DivDispatchOscBuffer* oscBufA[6];
+    DivDispatchOscBuffer* oscBufB[1];
+    DivDispatchOscBuffer* oscBufExt[4];
+    bool isMuted[20];
+    bool isAMuted[6];
+    bool isBMuted[1];
+
+    // ExtCh mode
+    OPNOpChannel opChan[4];
+    bool isOpMuted[4];
+
+    // OPN/OPNA/OPNB
+    DivPlatformAY8910* ay;
+
+    // ADPCM
+    unsigned int* sampleOffA;
+    unsigned int* sampleOffB;
+    bool* sampleLoaded[2];
+    unsigned char writeADPCMAOff, writeADPCMAOn, memConfig;
+    int globalADPCMAVolume;
+
+    // channel definitions
+    OPNChannelType chTypes[32];
+    signed char chSubIndexes[32];
+
+    int maxFMChan, chanNum;
 
     double fmFreqBase;
     unsigned int fmDivBase;
     unsigned int ayDiv;
     int tfxRate;
-    unsigned char csmChan;
     unsigned char lfoValue;
     unsigned char lastExtChPan;
+    unsigned char prescale;
     unsigned short ssgVol;
     unsigned short fmVol;
-    bool extSys, fbAllOps;
+    bool extSys, extMode, noExtMacros, sharedExtBlock;
+    bool fbAllOps;
     unsigned char useCombo;
+    OPNChipType chipModel;
+
+    int interruptSim;
+    int interruptSimCycles;  
 
     DivConfig ayFlags;
 
+    DivPitchTableManager dacSamplePitchTable;
     DivPitchTable csmPitchTable;
 
     friend void putDispatchChip(void*,int);
     friend void putDispatchChan(void*,int,int);
-    DivPlatformOPN(int ext, int psg, int adpcmA, int adpcmB, int chanCount, double f=9437184.0, unsigned int d=72, unsigned int a=32, bool isExtSys=false, unsigned char cc=255):
+
+    double NOTE_ADPCMB(int note);
+    double NOTE_ADPCMB2(int note);
+
+    DivPlatformOPN(OPNChipType model, const std::initializer_list<OPNChannelDef>& chDef, double f=9437184.0, unsigned int d=72, unsigned int a=32):
       DivPlatformFMBase(),
-      extChanOffs(ext),
-      psgChanOffs(psg),
-      adpcmAChanOffs(adpcmA),
-      adpcmBChanOffs(adpcmB),
-      chanNum(chanCount),
+      maxFMChan(0),
+      chanNum(0),
       fmFreqBase(f),
       fmDivBase(d),
       ayDiv(a),
-      csmChan(cc),
       lfoValue(0),
       lastExtChPan(3),
+      prescale(0x2d),
       ssgVol(128),
       fmVol(256),
-      extSys(isExtSys),
+      extSys(false),
+      extMode(false),
+      noExtMacros(false),
+      sharedExtBlock(false),
       fbAllOps(false),
-      useCombo(0) {}
-    virtual ~DivPlatformOPN() {}
-  public:
-    void setCombo(unsigned char combo) {
-      useCombo=combo;
-    }
-    virtual unsigned int getMaxFreq(int ch) {
-      return 0x3fff;
-    }
-    virtual int mapVelocity(int ch, float vel) {
-      if (ch==csmChan) return vel*127.0;
-      if (ch==adpcmBChanOffs) return vel*255.0;
-      if (ch>=adpcmAChanOffs) {
-        if (vel==0) return 0;
-        if (vel>=1.0) return 31;
-        return CLAMP(round(32.0-(56.0-log2(vel*127.0)*8.0)),0,31);
-      }
-      if (ch>=psgChanOffs) return round(15.0*pow(vel,0.33));
-      return DivPlatformFMBase::mapVelocity(ch,vel);
-    }
-    virtual float getGain(int ch, int vol) {
-      if (extSys) {
-        if (ch>=extChanOffs+4) {
-          ch-=4;
-        } else if (ch>=extChanOffs) {
-          ch=extChanOffs;
+      useCombo(0),
+      chipModel(model),
+      interruptSim(0),
+      interruptSimCycles(0) {
+      // ADPCM-related
+      sampleOffA=new unsigned int[32768];
+      sampleOffB=new unsigned int[32768];
+      sampleLoaded[0]=new bool[32768];
+      sampleLoaded[1]=new bool[32768];
+
+      // detect ExtCh presence
+      int index=0;
+      for (const OPNChannelDef& i: chDef) {
+        chTypes[index]=i.type;
+        switch (chTypes[index]) {
+          case OPN_CH_FM:
+          case OPN_CH_FM_DAC:
+            if (i.subIndex>maxFMChan) {
+              maxFMChan=i.subIndex;
+            }
+            break;
+          case OPN_CH_EXTCH:
+            extSys=true;
+            break;
+          default:
+            break;
         }
+        chSubIndexes[index++]=i.subIndex;
       }
-      if (vol==0) return 0;
-      if (ch==csmChan) return 1;
-      if (ch==adpcmBChanOffs) return (float)vol/255.0;
-      if (ch>=adpcmAChanOffs) {
-        return 1.0/pow(10.0,(float)(31-vol)*0.75/20.0);
-      }
-      if (ch>=psgChanOffs) {
-        return 1.0/pow(10.0,(float)(15-vol)*1.5/20.0);
-      }
-      return DivPlatformFMBase::getGain(ch,vol);
+
+      chanNum=index;
     }
 
+    void commitState(int ch, DivInstrument* ins);
+    void commitStateExt(int ch, DivInstrument* ins);
+
+    int dispatchFM(DivCommand c);
+    int dispatchOp(DivCommand c);
+    int dispatchSSG(DivCommand c);
+    int dispatchFMDAC(DivCommand c);
+    int dispatchADPCMA(DivCommand c);
+    int dispatchADPCMB(DivCommand c);
+    int dispatchCSM(DivCommand c);
+
+    int handleNonLinearPorta(DivCommand c, OPNChannel& targetChan, int blk);
+
+    void muteChannelFM(int ch, bool mute);
+    bool isReallyMuted(int ch);
+
+    void setOscRates(unsigned int r);
+
+    virtual ~DivPlatformOPN() {
+      delete[] sampleOffA;
+      delete[] sampleOffB;
+      delete[] sampleLoaded[0];
+      delete[] sampleLoaded[1];
+    }
+  public:
+    void tick(bool sysTick=true);
+    int dispatch(DivCommand c);
+    void setCombo(unsigned char combo);
+    unsigned int getMaxFreq(int ch);
+    int mapVelocity(int ch, float vel);
+    float getGain(int ch, int vol);
+    SharedChannel* getChanState(int chan);
+    DivMacroInt* getChanMacroInt(int ch);
+    unsigned short getPan(int chan);
+    DivDispatchOscBuffer* getOscBuffer(int chan);
+    bool keyOffAffectsArp(int ch);
+    bool keyOffAffectsPorta(int ch);
+    void poke(unsigned int addr, unsigned short val);
+    void poke(std::vector<DivRegWrite>& wlist);
+    unsigned char* getRegisterPool();
+    int getRegisterPoolSize();
+    void softReset();
+    virtual void reset();
+    void forceIns();
+    void muteChannel(int ch, bool mute);
+    void notifyInsChange(int ins);
+    void notifyInsDeletion(void* ins);
+    void notifyPitchTable(int sample=-1);
+    // call init() at the beginning of your init() function.
+    virtual int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
+    // call this quit() function at the very end.
+    virtual void quit();
 };
 
 #endif

@@ -20,8 +20,6 @@
 #include "debug.h"
 #include "imgui.h"
 #include "../engine/platform/fmsharedbase.h"
-#include "../engine/platform/genesis.h"
-#include "../engine/platform/genesisext.h"
 #include "../engine/platform/sms.h"
 #include "../engine/platform/gb.h"
 #include "../engine/platform/pce.h"
@@ -30,13 +28,10 @@
 #include "../engine/platform/arcade.h"
 #include "../engine/platform/segapcm.h"
 #include "../engine/platform/ym2203.h"
-#include "../engine/platform/ym2203ext.h"
 #include "../engine/platform/ym2608.h"
-#include "../engine/platform/ym2608ext.h"
 #include "../engine/platform/ym2610.h"
-#include "../engine/platform/ym2610ext.h"
 #include "../engine/platform/ym2610b.h"
-#include "../engine/platform/ym2610bext.h"
+#include "../engine/platform/ym2612.h"
 #include "../engine/platform/ay.h"
 #include "../engine/platform/ay8930.h"
 #include "../engine/platform/tia.h"
@@ -73,10 +68,6 @@
   ImGui::Text("- fmFreqBase: %.f",ch->fmFreqBase); \
   ImGui::Text("- fmDivBase: %d",ch->fmDivBase); \
   ImGui::Text("- ayDiv: %d",ch->ayDiv); \
-  ImGui::Text("- extChanOffs: %d",ch->extChanOffs); \
-  ImGui::Text("- psgChanOffs: %d",ch->psgChanOffs); \
-  ImGui::Text("- adpcmAChanOffs: %d",ch->adpcmAChanOffs); \
-  ImGui::Text("- adpcmBChanOffs: %d",ch->adpcmBChanOffs); \
 
 #define COMMON_CHIP_DEBUG_BOOL \
   ImGui::TextColored(ch->skipRegisterWrites?colorOn:colorOff,">> SkipRegisterWrites"); \
@@ -90,8 +81,8 @@
   FM_CHIP_DEBUG_BOOL; \
   ImGui::TextColored(ch->extSys?colorOn:colorOff,">> ExtSys"); \
 
-#define GENESIS_CHIP_DEBUG \
-  DivPlatformGenesis* ch=(DivPlatformGenesis*)data; \
+#define YM2612_CHIP_DEBUG \
+  DivPlatformYM2612* ch=(DivPlatformYM2612*)data; \
   ImGui::Text("> YM2612"); \
   FM_OPN_CHIP_DEBUG; \
   ImGui::Text("- lfoValue: %d",ch->lfoValue); \
@@ -148,8 +139,8 @@
   ImGui::TextColored(ch->portaPause?colorOn:colorOff,">> PortaPause"); \
   ImGui::TextColored(ch->inPorta?colorOn:colorOff,">> InPorta");
 
-#define GENESIS_CHAN_DEBUG \
-  DivPlatformGenesis::Channel* ch=(DivPlatformGenesis::Channel*)data; \
+#define YM2612_CHAN_DEBUG \
+  DivPlatformYM2612::OPNChannel* ch=(DivPlatformYM2612::OPNChannel*)data; \
   ImGui::Text("> YM2612"); \
   ImGui::Text("- freqHL: %.2x%.2x",ch->freqH,ch->freqL); \
   COMMON_CHAN_DEBUG; \
@@ -169,8 +160,8 @@
   ImGui::TextColored(ch->dacMode?colorOn:colorOff,">> DACMode"); \
   ImGui::TextColored(ch->dacDirection?colorOn:colorOff,">> DACDirection");
 
-#define GENESIS_OPCHAN_DEBUG \
-  DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data; \
+#define YM2612_OPCHAN_DEBUG \
+  DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data; \
   ImGui::Text("> YM2612 (per operator)"); \
   ImGui::Text("- freqHL: %.2x%.2x",ch->freqH,ch->freqL); \
   COMMON_CHAN_DEBUG; \
@@ -242,12 +233,12 @@ void putDispatchChip(void* data, int type) {
     case DIV_SYSTEM_YM2612_EXT:
     case DIV_SYSTEM_YM2612_DUALPCM:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT: {
-      GENESIS_CHIP_DEBUG;
+      YM2612_CHIP_DEBUG;
       break;
     }
     case DIV_SYSTEM_GENESIS:
     case DIV_SYSTEM_GENESIS_EXT: {
-      GENESIS_CHIP_DEBUG;
+      YM2612_CHIP_DEBUG;
       SMS_CHIP_DEBUG;
       break;
     }
@@ -270,9 +261,6 @@ void putDispatchChip(void* data, int type) {
       DivPlatformYM2608* ch=(DivPlatformYM2608*)data;
       ImGui::Text("> YM2608");
       FM_OPN_CHIP_DEBUG;
-      ImGui::Text("- writeRSSOff: %d",ch->writeRSSOff);
-      ImGui::Text("- writeRSSOn: %d",ch->writeRSSOn);
-      ImGui::Text("- globalRSSVolume: %d",ch->globalRSSVolume);
       ImGui::Text("- prescale: %d",ch->prescale);
       FM_OPN_CHIP_DEBUG_BOOL;
       ImGui::TextColored(ch->extMode?colorOn:colorOff,">> ExtMode");
@@ -558,7 +546,7 @@ void putDispatchChan(void* data, int chanNum, int type) {
       if (chanNum>5) {
         SMS_CHAN_DEBUG;
       } else {
-        GENESIS_CHAN_DEBUG;
+        YM2612_CHAN_DEBUG;
       }
       break;
     }
@@ -566,27 +554,27 @@ void putDispatchChan(void* data, int chanNum, int type) {
       if (chanNum>8) {
         SMS_CHAN_DEBUG;
       } else if (chanNum>=2 && chanNum<=5) {
-        DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data;
+        DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data;
         ImGui::Text("> YM2612 (per operator)");
         OPNB_OPCHAN_DEBUG;
       } else {
-        GENESIS_CHAN_DEBUG;
+        YM2612_CHAN_DEBUG;
       }
       break;
     }
     case DIV_SYSTEM_YM2612:
     case DIV_SYSTEM_YM2612_DUALPCM: {
-      GENESIS_CHAN_DEBUG;
+      YM2612_CHAN_DEBUG;
       break;
     }
     case DIV_SYSTEM_YM2612_EXT:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT: {
       if (chanNum>=2 && chanNum<=5) {
-        DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data;
+        DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data;
         ImGui::Text("> YM2612 (per operator)");
         OPNB_OPCHAN_DEBUG;
       } else {
-        GENESIS_CHAN_DEBUG;
+        YM2612_CHAN_DEBUG;
       }
       break;
     }
@@ -607,42 +595,42 @@ void putDispatchChan(void* data, int chanNum, int type) {
       break;
     }
     case DIV_SYSTEM_YM2608: {
-      DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+      DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
       ImGui::Text("> YM2608");
       OPNB_CHAN_DEBUG;
       break;
     }
     case DIV_SYSTEM_YM2608_EXT: {
       if (chanNum>=2 && chanNum<=5) {
-        DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data;
+        DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data;
         ImGui::Text("> YM2608 (per operator)");
         OPNB_OPCHAN_DEBUG;
       } else {
-        DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+        DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
         ImGui::Text("> YM2608");
         OPNB_CHAN_DEBUG;
       }
       break;
     }
     case DIV_SYSTEM_YM2610_FULL: {
-      DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+      DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
       ImGui::Text("> YM2610");
       OPNB_CHAN_DEBUG;
       break;
     }
     case DIV_SYSTEM_YM2610B: {
-      DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+      DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
       ImGui::Text("> YM2610B");
       OPNB_CHAN_DEBUG;
       break;
     }
     case DIV_SYSTEM_YM2610_FULL_EXT: {
       if (chanNum>=1 && chanNum<=4) {
-        DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data;
+        DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data;
         ImGui::Text("> YM2610 (per operator)");
         OPNB_OPCHAN_DEBUG;
       } else {
-        DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+        DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
         ImGui::Text("> YM2610");
         OPNB_CHAN_DEBUG;
       }
@@ -650,11 +638,11 @@ void putDispatchChan(void* data, int chanNum, int type) {
     }
     case DIV_SYSTEM_YM2610B_EXT: {
       if (chanNum>=2 && chanNum<=5) {
-        DivPlatformOPN::OPNOpChannelStereo* ch=(DivPlatformOPN::OPNOpChannelStereo*)data;
+        DivPlatformOPN::OPNOpChannel* ch=(DivPlatformOPN::OPNOpChannel*)data;
         ImGui::Text("> YM2610B (per operator)");
         OPNB_OPCHAN_DEBUG;
       } else {
-        DivPlatformOPN::OPNChannelStereo* ch=(DivPlatformOPN::OPNChannelStereo*)data;
+        DivPlatformOPN::OPNChannel* ch=(DivPlatformOPN::OPNChannel*)data;
         ImGui::Text("> YM2610B");
         OPNB_CHAN_DEBUG;
       }

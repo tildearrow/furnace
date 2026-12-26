@@ -27,14 +27,20 @@ bool DivEngine::supportedByS98(DivSystem which) {
     case DIV_SYSTEM_YM2203:
     case DIV_SYSTEM_YM2203_CSM:
     case DIV_SYSTEM_YM2203_EXT:
+    case DIV_SYSTEM_YM2203_NEW:
+    case DIV_SYSTEM_YM2203_EXT_NEW:
     case DIV_SYSTEM_YM2608:
     case DIV_SYSTEM_YM2608_CSM:
     case DIV_SYSTEM_YM2608_EXT:
+    case DIV_SYSTEM_YM2608_NEW:
+    case DIV_SYSTEM_YM2608_EXT_NEW:
     case DIV_SYSTEM_YM2612:
     case DIV_SYSTEM_YM2612_CSM:
     case DIV_SYSTEM_YM2612_EXT:
     case DIV_SYSTEM_YM2612_DUALPCM:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT:
+    case DIV_SYSTEM_YM2612_NEW:
+    case DIV_SYSTEM_YM2612_EXT_NEW:
     case DIV_SYSTEM_YM2151:
     case DIV_SYSTEM_OPLL:
     case DIV_SYSTEM_OPLL_DRUMS:
@@ -125,6 +131,11 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
         giveUp=true;
         break;
       }
+      if ((song.system[i]==DIV_SYSTEM_YM2612_NEW || song.system[i]==DIV_SYSTEM_YM2612_EXT_NEW) && song.systemChans[i]>6) {
+        logD("YM2612 DualPCM detected - using high rate");
+        giveUp=true;
+        break;
+      }
     }
 
     // scan the song for tick rate changes and PCM usage
@@ -168,18 +179,24 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
             bool isItAY=(
               song.sysOfChan[k]==DIV_SYSTEM_AY8910 ||
               (song.sysOfChan[k]==DIV_SYSTEM_YM2203 && song.dispatchChanOfChan[k]>=3 && song.dispatchChanOfChan[k]<6) ||
+              (song.sysOfChan[k]==DIV_SYSTEM_YM2203_NEW && song.dispatchChanOfChan[k]>=3 && song.dispatchChanOfChan[k]<6) ||
               (song.sysOfChan[k]==DIV_SYSTEM_YM2203_EXT && song.dispatchChanOfChan[k]>=6 && song.dispatchChanOfChan[k]<9) ||
+              (song.sysOfChan[k]==DIV_SYSTEM_YM2203_EXT_NEW && song.dispatchChanOfChan[k]>=6 && song.dispatchChanOfChan[k]<9) ||
               (song.sysOfChan[k]==DIV_SYSTEM_YM2203_CSM && song.dispatchChanOfChan[k]>=7 && song.dispatchChanOfChan[k]<10) ||
               (song.sysOfChan[k]==DIV_SYSTEM_YM2608 && song.dispatchChanOfChan[k]>=6 && song.dispatchChanOfChan[k]<9) ||
+              (song.sysOfChan[k]==DIV_SYSTEM_YM2608_NEW && song.dispatchChanOfChan[k]>=6 && song.dispatchChanOfChan[k]<9) ||
               (song.sysOfChan[k]==DIV_SYSTEM_YM2608_EXT && song.dispatchChanOfChan[k]>=9 && song.dispatchChanOfChan[k]<12) ||
-              (song.sysOfChan[k]==DIV_SYSTEM_YM2608_CSM && song.dispatchChanOfChan[k]>=10 && song.dispatchChanOfChan[k]<13)
+              (song.sysOfChan[k]==DIV_SYSTEM_YM2608_CSM && song.dispatchChanOfChan[k]>=10 && song.dispatchChanOfChan[k]<13) ||
+              (song.sysOfChan[k]==DIV_SYSTEM_YM2608_EXT_NEW && song.dispatchChanOfChan[k]>=10 && song.dispatchChanOfChan[k]<13)
             );
 
             if (
               (ins->type==DIV_INS_AMIGA || ins->amiga.useSample) && (
                 isItAY ||
                 (song.sysOfChan[k]==DIV_SYSTEM_YM2612 && song.dispatchChanOfChan[k]==5) ||
+                (song.sysOfChan[k]==DIV_SYSTEM_YM2612_NEW && song.dispatchChanOfChan[k]==5) ||
                 (song.sysOfChan[k]==DIV_SYSTEM_YM2612_EXT && song.dispatchChanOfChan[k]==8) ||
+                (song.sysOfChan[k]==DIV_SYSTEM_YM2612_EXT_NEW && song.dispatchChanOfChan[k]==9) ||
                 (song.sysOfChan[k]==DIV_SYSTEM_YM2612_CSM && song.dispatchChanOfChan[k]==8)
               )
             ) {
@@ -266,6 +283,8 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
       case DIV_SYSTEM_YM2203:
       case DIV_SYSTEM_YM2203_CSM:
       case DIV_SYSTEM_YM2203_EXT:
+      case DIV_SYSTEM_YM2203_NEW:
+      case DIV_SYSTEM_YM2203_EXT_NEW:
         sys=2;
         break;
       case DIV_SYSTEM_YM2612:
@@ -273,11 +292,15 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
       case DIV_SYSTEM_YM2612_EXT:
       case DIV_SYSTEM_YM2612_DUALPCM:
       case DIV_SYSTEM_YM2612_DUALPCM_EXT:
+      case DIV_SYSTEM_YM2612_NEW:
+      case DIV_SYSTEM_YM2612_EXT_NEW:
         sys=3;
         break;
       case DIV_SYSTEM_YM2608:
       case DIV_SYSTEM_YM2608_CSM:
       case DIV_SYSTEM_YM2608_EXT:
+      case DIV_SYSTEM_YM2608_NEW:
+      case DIV_SYSTEM_YM2608_EXT_NEW:
         sys=4;
         break;
       case DIV_SYSTEM_YM2151:
@@ -313,6 +336,8 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
       case DIV_SYSTEM_YM2203:
       case DIV_SYSTEM_YM2203_CSM:
       case DIV_SYSTEM_YM2203_EXT:
+      case DIV_SYSTEM_YM2203_NEW:
+      case DIV_SYSTEM_YM2203_EXT_NEW:
         pan=mixPan*0b01010101;
         if (flags.getBool("stereo",false)) pan|=0b010010;
         break;
@@ -370,7 +395,9 @@ SafeWriter* DivEngine::saveS98(float tickRate, bool* sysToExport, bool loop, int
       switch (song.system[i]) {
         case DIV_SYSTEM_YM2608:
         case DIV_SYSTEM_YM2608_CSM:
-        case DIV_SYSTEM_YM2608_EXT: {
+        case DIV_SYSTEM_YM2608_EXT:
+        case DIV_SYSTEM_YM2608_NEW:
+        case DIV_SYSTEM_YM2608_EXT_NEW: {
           DivDispatch* dis=disCont[i].dispatch;
           size_t memLen=dis->getSampleMemUsage(0);
           if (memLen==0) break;

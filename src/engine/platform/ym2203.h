@@ -26,21 +26,8 @@ extern "C" {
 #include "../../../extern/YM2608-LLE/fmopna_2608.h"
 }
 
-#include "ay.h"
-
 class DivPlatformYM2203: public DivPlatformOPN {
   protected:
-    const unsigned short chanOffs[3]={
-      0x00, 0x01, 0x02
-    };
-
-    const unsigned char konOffs[3]={
-      0, 1, 2
-    };
-
-    OPNChannel chan[7];
-    DivDispatchOscBuffer* oscBuf[7];
-    bool isMuted[7];
     ym3438_t fm_nuked;
     ymfm::ym2203* fm;
     ymfm::ym2203::output_data fmout;
@@ -53,52 +40,38 @@ class DivPlatformYM2203: public DivPlatformOPN {
     bool lastSH;
     bool lastSH2;
     bool lastS;
-  
-    DivPlatformAY8910* ay;
 
-    bool extMode, noExtMacros, sharedExtBlock;
-    unsigned char prescale, nukedMult;
+    unsigned char nukedMult;
 
     friend void putDispatchChip(void*,int);
-
-    inline void commitState(int ch, DivInstrument* ins);
 
     void acquire_combo(short** buf, size_t len);
     void acquire_ymfm(short** buf, size_t len);
     void acquire_lle(short** buf, size_t len);
 
   public:
-    unsigned char isCSM;
     void acquire(short** buf, size_t len);
     void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
-    int dispatch(DivCommand c);
-    SharedChannel* getChanState(int chan);
-    DivMacroInt* getChanMacroInt(int ch);
-    DivDispatchOscBuffer* getOscBuffer(int chan);
-    unsigned char* getRegisterPool();
-    int getRegisterPoolSize();
-    void softReset();
     void reset();
-    void forceIns();
-    void tick(bool sysTick=true);
-    void muteChannel(int ch, bool mute);
     int getOutputCount();
-    bool keyOffAffectsArp(int ch);
-    void notifyInsChange(int ins);
-    virtual void notifyInsDeletion(void* ins);
-    void notifyPitchTable(int sample=-1);
-    unsigned int getMaxFreq(int ch);
     void setSkipRegisterWrites(bool val);
-    void poke(unsigned int addr, unsigned short val);
-    void poke(std::vector<DivRegWrite>& wlist);
     const char** getRegisterSheet();
     void setFlags(const DivConfig& flags);
     int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
     void quit();
-    DivPlatformYM2203():
-      DivPlatformOPN(2, 3, 6, 6, 6, 4720270.0, 36, 16, false, 6),
-      prescale(0x2d),
-      isCSM(0) {}
+    DivPlatformYM2203(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_FM,     2},
+      {OPN_CH_PSG,    0},
+      {OPN_CH_PSG,    1},
+      {OPN_CH_PSG,    2},
+    }):
+      DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2203,
+        chDef,
+        4720270.0, 36, 16
+      ) {}
     ~DivPlatformYM2203();
 };
 #endif
