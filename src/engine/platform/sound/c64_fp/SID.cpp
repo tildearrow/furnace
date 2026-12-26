@@ -112,7 +112,8 @@ constexpr unsigned int OSC_DAC_BITS = 12;
  */
 //@{
 constexpr unsigned int OFFSET_6581 = 0x380;
-constexpr unsigned int OFFSET_8580 = 0x9c0;
+// tildearrow: unused variable
+//constexpr unsigned int OFFSET_8580 = 0x9c0;
 //@}
 
 
