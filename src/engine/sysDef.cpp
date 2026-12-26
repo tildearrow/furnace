@@ -161,7 +161,7 @@ String DivEngine::getSongSystemLegacyName(DivSong& ds, bool isMultiSystemAccepta
             }
             break;
         }
-      } else if (ds.system[0]==DIV_SYSTEM_YM2612) {
+      } else if (ds.system[0]==DIV_SYSTEM_YM2612 || ds.system[0]==DIV_SYSTEM_YM2612_NEW) {
         switch (ds.systemFlags[0].getInt("clockSel",0)) {
           case 2:
             return "FM Towns";
@@ -179,10 +179,10 @@ String DivEngine::getSongSystemLegacyName(DivSong& ds, bool isMultiSystemAccepta
       }
       return getSystemName(ds.system[0]);
     case 2:
-      if (ds.system[0]==DIV_SYSTEM_YM2612 && ds.system[1]==DIV_SYSTEM_SMS) {
+      if ((ds.system[0]==DIV_SYSTEM_YM2612 || ds.system[0]==DIV_SYSTEM_YM2612_NEW) && ds.system[1]==DIV_SYSTEM_SMS) {
         return "Sega Genesis/Mega Drive";
       }
-      if (ds.system[0]==DIV_SYSTEM_YM2612_EXT && ds.system[1]==DIV_SYSTEM_SMS) {
+      if ((ds.system[0]==DIV_SYSTEM_YM2612_EXT || ds.system[0]==DIV_SYSTEM_YM2612_EXT_NEW) && ds.system[1]==DIV_SYSTEM_SMS) {
         return "Sega Genesis Extended Channel 3";
       }
 
