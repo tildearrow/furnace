@@ -164,7 +164,7 @@ void DivPlatformOPN::tick(bool sysTick) {
     if (writeSomething) {
       // invert the mask if CSM is enabled
       // why? because CSM only triggers when key is off (and that's not so intuitive)
-      if (csmChanActual[0].active) {
+      if (csmChan[0].active) {
         writeMask^=0xf0;
       }
       // write our key off
@@ -1027,29 +1027,29 @@ void DivPlatformOPN::tick(bool sysTick) {
     // TODO: CSM macros...
 
     // handle frequency changes
-    if (csmChanActual[0].freqChanged) {
+    if (csmChan[0].freqChanged) {
       // "written frequency"
       int wf=0;
       // calculate frequency
-      csmChanActual[0].freq=csmChanActual[0].calcFreq();
-      if (csmChanActual[0].rawFreq) {
+      csmChan[0].freq=csmChan[0].calcFreq();
+      if (csmChan[0].rawFreq) {
         // in raw freq mode, copy raw freq
-        wf=csmChanActual[0].freq&0x3ff;
+        wf=csmChan[0].freq&0x3ff;
       } else {
         // otherwise clamp
-        if (csmChanActual[0].freq<1) csmChanActual[0].freq=1;
-        if (csmChanActual[0].freq>1024) csmChanActual[0].freq=1024;
+        if (csmChan[0].freq<1) csmChan[0].freq=1;
+        if (csmChan[0].freq>1024) csmChan[0].freq=1024;
         // frequency is inverted. 0 is highest period and 1023 is the lowest (highest freq).
-        wf=0x400-csmChanActual[0].freq;
+        wf=0x400-csmChan[0].freq;
       }
       // write frequency (timer A period)
       immWrite(0x24,wf>>2);
       immWrite(0x25,wf&3);
-      csmChanActual[0].freqChanged=false;
+      csmChan[0].freqChanged=false;
     }
 
     // handle key on/off
-    if (csmChanActual[0].keyOff || csmChanActual[0].keyOn) {
+    if (csmChan[0].keyOff || csmChan[0].keyOn) {
       // we must rewrite our key on state to deal with CSM's unintuitive behavior of triggering on inactive ops
       writeNoteOn=true;
       for (int i=0; i<4; i++) {
@@ -1062,7 +1062,7 @@ void DivPlatformOPN::tick(bool sysTick) {
   if (writeNoteOn) {
       // invert the mask if CSM is enabled
       // why? because CSM only triggers when key is off (and that's not so intuitive)
-    if (csmChanActual[0].active) {
+    if (csmChan[0].active) {
       writeMask^=0xf0;
     }
     // write key on, but mask out hard-reset ops
@@ -1093,15 +1093,15 @@ void DivPlatformOPN::tick(bool sysTick) {
 
   // CSM key on/off handling
   if (extMode) {
-    if (csmChanActual[0].keyOn) {
+    if (csmChan[0].keyOn) {
       // engage CSM mode
       immWrite(0x27,0x81);
-      csmChanActual[0].keyOn=false;
+      csmChan[0].keyOn=false;
     }
-    if (csmChanActual[0].keyOff) {
+    if (csmChan[0].keyOff) {
       // return to normal ExtCh mode
       immWrite(0x27,0x40);
-      csmChanActual[0].keyOff=false;
+      csmChan[0].keyOff=false;
     }
   }
 }
@@ -2643,109 +2643,109 @@ int DivPlatformOPN::dispatchADPCMB(DivCommand c) {
 int DivPlatformOPN::dispatchCSM(DivCommand c) {
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
-      DivInstrument* ins=parent->getIns(csmChanActual[c.chan].ins,DIV_INS_FM);
+      DivInstrument* ins=parent->getIns(csmChan[c.chan].ins,DIV_INS_FM);
       // ignore note on commands if ExtCh mode is disabled
       if (!extMode) break;
 
       // initialize macro interpreter
-      csmChanActual[c.chan].macroInit(ins);
-      csmChanActual[c.chan].insChanged=false;
+      csmChan[c.chan].macroInit(ins);
+      csmChan[c.chan].insChanged=false;
 
       // calculate frequency
       if (c.value!=DIV_NOTE_NULL) {
-        csmChanActual[c.chan].baseFreq=csmChanActual[c.chan].calcBaseFreq(c.value);
-        csmChanActual[c.chan].portaPause=false;
-        csmChanActual[c.chan].note=c.value;
-        csmChanActual[c.chan].freqChanged=true;
+        csmChan[c.chan].baseFreq=csmChan[c.chan].calcBaseFreq(c.value);
+        csmChan[c.chan].portaPause=false;
+        csmChan[c.chan].note=c.value;
+        csmChan[c.chan].freqChanged=true;
       }
       // set key on
-      csmChanActual[c.chan].keyOn=true;
-      csmChanActual[c.chan].active=true;
+      csmChan[c.chan].keyOn=true;
+      csmChan[c.chan].active=true;
       break;
     }
     case DIV_CMD_NOTE_OFF:
-      csmChanActual[c.chan].keyOff=true;
-      csmChanActual[c.chan].keyOn=false;
-      csmChanActual[c.chan].active=false;
+      csmChan[c.chan].keyOff=true;
+      csmChan[c.chan].keyOn=false;
+      csmChan[c.chan].active=false;
       break;
     case DIV_CMD_NOTE_OFF_ENV:
-      csmChanActual[c.chan].keyOff=true;
-      csmChanActual[c.chan].keyOn=false;
-      csmChanActual[c.chan].active=false;
-      csmChanActual[c.chan].std.release();
+      csmChan[c.chan].keyOff=true;
+      csmChan[c.chan].keyOn=false;
+      csmChan[c.chan].active=false;
+      csmChan[c.chan].std.release();
       break;
     case DIV_CMD_ENV_RELEASE:
-      csmChanActual[c.chan].std.release();
+      csmChan[c.chan].std.release();
       break;
     case DIV_CMD_VOLUME: {
       // CSM doesn't have volume control... this should be removed
-      csmChanActual[c.chan].vol=c.value;
-      if (!csmChanActual[c.chan].std.vol.has) {
-        csmChanActual[c.chan].outVol=c.value;
+      csmChan[c.chan].vol=c.value;
+      if (!csmChan[c.chan].std.vol.has) {
+        csmChan[c.chan].outVol=c.value;
       }
       break;
     }
     case DIV_CMD_GET_VOLUME: {
-      return csmChanActual[c.chan].vol;
+      return csmChan[c.chan].vol;
       break;
     }
     case DIV_CMD_INSTRUMENT:
-      if (csmChanActual[c.chan].ins!=c.value || c.value2==1) {
-        csmChanActual[c.chan].insChanged=true;
+      if (csmChan[c.chan].ins!=c.value || c.value2==1) {
+        csmChan[c.chan].insChanged=true;
       }
-      csmChanActual[c.chan].ins=c.value;
+      csmChan[c.chan].ins=c.value;
       break;
     case DIV_CMD_PITCH: {
-      csmChanActual[c.chan].pitch=c.value;
-      csmChanActual[c.chan].freqChanged=true;
+      csmChan[c.chan].pitch=c.value;
+      csmChan[c.chan].freqChanged=true;
       break;
     }
     case DIV_CMD_NOTE_PORTA: {
-      int destFreq=csmChanActual[c.chan].calcBaseFreq(c.value2);
+      int destFreq=csmChan[c.chan].calcBaseFreq(c.value2);
       bool return2=false;
-      if (destFreq>csmChanActual[c.chan].baseFreq) {
-        csmChanActual[c.chan].baseFreq+=c.value;
-        if (csmChanActual[c.chan].baseFreq>=destFreq) {
-          csmChanActual[c.chan].baseFreq=destFreq;
+      if (destFreq>csmChan[c.chan].baseFreq) {
+        csmChan[c.chan].baseFreq+=c.value;
+        if (csmChan[c.chan].baseFreq>=destFreq) {
+          csmChan[c.chan].baseFreq=destFreq;
           return2=true;
         }
       } else {
-        csmChanActual[c.chan].baseFreq-=c.value;
-        if (csmChanActual[c.chan].baseFreq<=destFreq) {
-          csmChanActual[c.chan].baseFreq=destFreq;
+        csmChan[c.chan].baseFreq-=c.value;
+        if (csmChan[c.chan].baseFreq<=destFreq) {
+          csmChan[c.chan].baseFreq=destFreq;
           return2=true;
         }
       }
-      csmChanActual[c.chan].freqChanged=true;
+      csmChan[c.chan].freqChanged=true;
       if (return2) {
-        csmChanActual[c.chan].inPorta=false;
+        csmChan[c.chan].inPorta=false;
         return 2;
       }
       break;
     }
     case DIV_CMD_LEGATO: {
-      csmChanActual[c.chan].baseFreq=csmChanActual[c.chan].calcBaseFreq(c.value);
-      csmChanActual[c.chan].note=c.value;
-      csmChanActual[c.chan].freqChanged=true;
+      csmChan[c.chan].baseFreq=csmChan[c.chan].calcBaseFreq(c.value);
+      csmChan[c.chan].note=c.value;
+      csmChan[c.chan].freqChanged=true;
       break;
     }
     case DIV_CMD_TEST_REG:
       rWrite(c.value,c.value2);
       break;
     case DIV_CMD_MACRO_OFF:
-      csmChanActual[c.chan].std.mask(c.value,true);
+      csmChan[c.chan].std.mask(c.value,true);
       break;
     case DIV_CMD_MACRO_ON:
-      csmChanActual[c.chan].std.mask(c.value,false);
+      csmChan[c.chan].std.mask(c.value,false);
       break;
     case DIV_CMD_MACRO_RESTART:
-      csmChanActual[c.chan].std.restart(c.value);
+      csmChan[c.chan].std.restart(c.value);
       break;
     case DIV_CMD_GET_VOLMAX:
       return 127;
       break;
     case DIV_CMD_PRE_PORTA:
-      csmChanActual[c.chan].inPorta=c.value;
+      csmChan[c.chan].inPorta=c.value;
       break;
     case DIV_CMD_PRE_NOTE:
       break;
@@ -3103,7 +3103,7 @@ SharedChannel* DivPlatformOPN::getChanState(int ch) {
       return &adpcmBChan[chSubIndexes[ch]];
       break;
     case OPN_CH_CSM:
-      return &csmChanActual[chSubIndexes[ch]];
+      return &csmChan[chSubIndexes[ch]];
       break;
   }
   
@@ -3130,7 +3130,7 @@ DivMacroInt* DivPlatformOPN::getChanMacroInt(int ch) {
       return &adpcmBChan[chSubIndexes[ch]].std;
       break;
     case OPN_CH_CSM:
-      return &csmChanActual[chSubIndexes[ch]].std;
+      return &csmChan[chSubIndexes[ch]].std;
       break;
   }
 
@@ -3338,9 +3338,9 @@ void DivPlatformOPN::reset() {
   globalADPCMAVolume=0x3f;
 
   // CSM reset
-  csmChanActual[0]=DivPlatformOPN::OPNChannel();
-  csmChanActual[0].pitchTable=&csmPitchTable;
-  csmChanActual[0].std.setEngine(parent);
+  csmChan[0]=DivPlatformOPN::OPNChannel();
+  csmChan[0].pitchTable=&csmPitchTable;
+  csmChan[0].std.setEngine(parent);
 
   // ADPCM-B reset
   adpcmBChan[0]=DivPlatformOPN::OPNChannel();
@@ -3498,10 +3498,10 @@ void DivPlatformOPN::forceIns() {
       }
     }
     // re-enable CSM if necessary
-    if (extMode && csmChanActual[0].active) {
-      csmChanActual[0].insChanged=true;
-      csmChanActual[0].freqChanged=true;
-      csmChanActual[0].keyOn=true;
+    if (extMode && csmChan[0].active) {
+      csmChan[0].insChanged=true;
+      csmChan[0].freqChanged=true;
+      csmChan[0].keyOn=true;
     }
     // if we're not in ExtCh mode, we should disable it
     if (!extMode) {
@@ -3700,8 +3700,8 @@ void DivPlatformOPN::notifyInsChange(int ins) {
     adpcmBChan[0].insChanged=true;
   }
   // CSM
-  if (csmChanActual[0].ins==ins) {
-    csmChanActual[0].insChanged=true;
+  if (csmChan[0].ins==ins) {
+    csmChan[0].insChanged=true;
   }
 }
 
@@ -3724,7 +3724,7 @@ void DivPlatformOPN::notifyInsDeletion(void* ins) {
   // ADPCM-B
   adpcmBChan[0].std.notifyInsDeletion((DivInstrument*)ins);
   // CSM
-  csmChanActual[0].std.notifyInsDeletion((DivInstrument*)ins);
+  csmChan[0].std.notifyInsDeletion((DivInstrument*)ins);
 }
 
 // update pitch tables.

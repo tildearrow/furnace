@@ -190,7 +190,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     OPNChannel chan[20];
     OPNChannel adpcmAChan[6];
     OPNChannel adpcmBChan[1];
-    OPNChannel csmChanActual[1];
+    OPNChannel csmChan[1];
     DivDispatchOscBuffer* oscBuf[20];
     DivDispatchOscBuffer* oscBufSSG[3];
     DivDispatchOscBuffer* oscBufA[6];
