@@ -219,6 +219,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
     signed char chSubIndexes[32];
 
     int maxFMChan, chanNum;
+    bool hasFM1;
 
     double fmFreqBase;
     unsigned int fmDivBase;
@@ -252,6 +253,7 @@ class DivPlatformOPN: public DivPlatformFMBase {
       DivPlatformFMBase(),
       maxFMChan(0),
       chanNum(0),
+      hasFM1(false),
       fmFreqBase(f),
       fmDivBase(d),
       ayDiv(a),
@@ -285,6 +287,8 @@ class DivPlatformOPN: public DivPlatformFMBase {
             if (i.subIndex>maxFMChan) {
               maxFMChan=i.subIndex;
             }
+            // used to detect YM2610
+            if (i.subIndex==0) hasFM1=true;
             break;
           case OPN_CH_EXTCH:
             extSys=true;

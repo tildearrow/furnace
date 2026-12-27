@@ -3281,24 +3281,36 @@ void DivPlatformOPN::softReset() {
 
   // reset OPN
   for (int i=0; i<3; i++) { // set SL and RR to highest
+    // skip the "first" channel on YM2610
+    if (i==0 && !hasFM1) continue;
+
     immWrite(0x80+i,0xff);
     immWrite(0x84+i,0xff);
     immWrite(0x88+i,0xff);
     immWrite(0x8c+i,0xff);
   }
   for (int i=0; i<3; i++) { // note off
+    // skip the "first" channel on YM2610
+    if (i==0 && !hasFM1) continue;
+
     immWrite(0x28,i);
   }
 
   if (chipModel!=OPN_YM2203) {
     // reset OPN2
     for (int i=0; i<3; i++) { // set SL and RR to highest
+      // skip the "first" channel on YM2610
+      if (i==0 && !hasFM1) continue;
+
       immWrite(0x180+i,0xff);
       immWrite(0x184+i,0xff);
       immWrite(0x188+i,0xff);
       immWrite(0x18c+i,0xff);
     }
     for (int i=0; i<3; i++) { // note off
+      // skip the "first" channel on YM2610
+      if (i==0 && !hasFM1) continue;
+
       immWrite(0x28,4+i);
     }
   }
