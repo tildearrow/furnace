@@ -682,8 +682,19 @@ void DivPlatformAY8910::tick(bool sysTick) {
     immWrite(0x0b,ayEnvPeriod);
     immWrite(0x0c,ayEnvPeriod>>8);
 
-    if (chan[3].keyOn) chan[3].keyOn=false;
-    if (chan[3].keyOff) chan[3].keyOff=false;
+    // we're gonna use the third channel for envelope preview in freelance mode
+    if (chan[3].keyOn) {
+      chan[3].keyOn=false;
+      if (parent->isFreelance() && !chan[2].active) {
+        immWrite(0x0a,0x10);
+      }
+    }
+    if (chan[3].keyOff) {
+      if (parent->isFreelance() && !chan[2].active) {
+        immWrite(0x0a,0x00);
+      }
+      chan[3].keyOff=false;
+    }
     chan[3].freqChanged=false;
   }
 
