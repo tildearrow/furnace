@@ -82,6 +82,11 @@ void EnvelopeGenerator::reset()
     state = State::RELEASE;
     counter_enabled = true;
     rate = adsrtable[release];
+
+    // tildearrow: reset these too
+    envelope_counter = 0;
+    env3 = 0;
+    lfsr = 0x7fff;
 }
 
 void EnvelopeGenerator::writeCONTROL_REG(uint8_t control)
