@@ -684,10 +684,10 @@ void DivPlatformAY8910::tick(bool sysTick) {
 
     // we're gonna use the third channel for envelope preview in freelance mode
     if (chan[3].keyOn) {
-      chan[3].keyOn=false;
       if (parent->isFreelance() && !chan[2].active) {
         immWrite(0x0a,0x10);
       }
+      chan[3].keyOn=false;
     }
     if (chan[3].keyOff) {
       if (parent->isFreelance() && !chan[2].active) {
