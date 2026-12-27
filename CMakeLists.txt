@@ -1044,6 +1044,7 @@ src/gui/insEdit/swan.cpp
 src/gui/insEdit/t6w28.cpp
 src/gui/insEdit/ted.cpp
 src/gui/insEdit/tia.cpp
+src/gui/insEdit/timer.cpp
 src/gui/insEdit/vboy.cpp
 src/gui/insEdit/vera.cpp
 src/gui/insEdit/vic.cpp

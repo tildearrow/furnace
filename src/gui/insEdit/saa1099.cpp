@@ -25,7 +25,7 @@ static const char* saaShapeBits[3]={
   NULL
 };
 
-static const char* saaEnvBits[9]={
+const char* saaEnvBits[9]={
   _N("mirror"),
   _N("mode1"),
   _N("mode2"),

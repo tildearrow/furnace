@@ -26,7 +26,7 @@ static const char* ayShapeBits[4]={
   NULL
 };
 
-static const char* ayEnvBits[4]={
+const char* ayEnvBits[4]={
   _N("hold"),
   _N("alternate"),
   _N("direction"),

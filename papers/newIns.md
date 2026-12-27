@@ -133,7 +133,8 @@ the following instrument types are available:
 - 64: Supervision
 - 65: µPD1771C
 - 66: SID3
-- 67: Klattsch
+- 67: klattsch
+- 68: Envelope/CSM Timer
 
 the following feature codes are recognized:
 
