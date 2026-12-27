@@ -650,8 +650,47 @@ void DivPlatformAY8910::tick(bool sysTick) {
     }
   }
 
+  // envelope
+  chan[3].std.next();
+
+  if (NEW_ARP_STRAT) {
+    chan[3].handleArp();
+  } else if (chan[3].std.arp.had && !chan[3].rawFreq) {
+    if (!chan[3].inPorta) {
+      chan[3].baseFreq=chan[3].calcBaseFreq(parent->calcArp(chan[3].note,chan[3].std.arp.val));
+    }
+    chan[3].freqChanged=true;
+  }
+
+  if (chan[3].std.pitch.had) {
+    if (chan[3].std.pitch.mode) {
+      chan[3].pitch2+=chan[3].std.pitch.val;
+      CLAMP_VAR(chan[3].pitch2,-32768,32767);
+    } else {
+      chan[3].pitch2=chan[3].std.pitch.val;
+    }
+    chan[3].freqChanged=true;
+  }
+  if (chan[3].std.ex2.had) {
+    ayEnvMode=chan[3].std.ex2.val;
+    rWrite(0x0d,ayEnvMode);
+  }
+  if (chan[3].freqChanged || chan[3].keyOn || chan[3].keyOff) {
+    chan[3].freq=chan[3].calcFreq();
+
+    ayEnvPeriod=chan[3].freq;
+    immWrite(0x0b,ayEnvPeriod);
+    immWrite(0x0c,ayEnvPeriod>>8);
+
+    if (chan[3].keyOn) chan[3].keyOn=false;
+    if (chan[3].keyOff) chan[3].keyOff=false;
+    chan[3].freqChanged=false;
+  }
+
+  // post tasks
   updateOutSel();
 
+  // TODO: deprecate.
   if (ayEnvSlide!=0) {
     ayEnvSlideLow+=ayEnvSlide;
     while (ayEnvSlideLow>7) {
@@ -681,11 +720,23 @@ void DivPlatformAY8910::tick(bool sysTick) {
 }
 
 int DivPlatformAY8910::dispatch(DivCommand c) {
-  // temporary accommodation until envelope channel is up and working.
-  if (c.chan>=3) return 0;
   switch (c.cmd) {
     case DIV_CMD_NOTE_ON: {
       DivInstrument* ins=parent->getIns(chan[c.chan].ins,DIV_INS_AY);
+      // envelope channel
+      if (c.chan==3) {
+        if (c.value!=DIV_NOTE_NULL) {
+          chan[c.chan].baseFreq=chan[c.chan].calcBaseFreq(c.value);
+          chan[c.chan].freqChanged=true;
+          chan[c.chan].note=c.value;
+        }
+        chan[c.chan].active=true;
+        chan[c.chan].keyOn=true;
+        chan[c.chan].macroInit(ins);
+        break;
+      }
+
+      // SSG channel
       if (ins->type==DIV_INS_AMIGA || ins->amiga.useSample) {
         chan[c.chan].nextPSGMode.val|=8;
       } else {
@@ -775,6 +826,9 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
       if (!chan[c.chan].std.vol.has) {
         chan[c.chan].outVol=c.value;
       }
+
+      if (c.chan==3) break;
+
       if (!(chan[c.chan].nextPSGMode.val&8)) {
         if (isMuted[c.chan]) {
           rWrite(0x08+c.chan,0);
@@ -834,6 +888,8 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
       break;
     }
     case DIV_CMD_STD_NOISE_MODE:
+      if (c.chan==3) break;
+
       if (!(chan[c.chan].nextPSGMode.val&8)) {
         chan[c.chan].nextPSGMode.val|=16;
         chan[c.chan].tfx.mode=(((c.value&0xf0)>>4)&3)-1;
@@ -861,6 +917,9 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
     case DIV_CMD_AY_ENVELOPE_SET:
       ayEnvMode=c.value>>4;
       rWrite(0x0d,ayEnvMode);
+      if (c.chan==3) break;
+
+      // TODO: figure this out...
       if (c.value&15) {
         chan[c.chan].nextPSGMode.val|=4;
       } else {
@@ -893,6 +952,7 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
       ayEnvSlide=c.value;
       break;
     case DIV_CMD_AY_AUTO_ENVELOPE:
+      if (c.chan==3) break;
       chan[c.chan].autoEnvNum=c.value>>4;
       chan[c.chan].autoEnvDen=c.value&15;
       chan[c.chan].freqChanged=true;
@@ -912,16 +972,19 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
       immWrite(14+(c.value?1:0),(c.value?portBVal:portAVal));
       break;
     case DIV_CMD_AY_NOISE_MASK_AND:
+      if (c.chan==3) break;
       chan[c.chan].tfx.num=c.value>>4;
       chan[c.chan].tfx.den=c.value&15;
       break;
     case DIV_CMD_AY_AUTO_PWM: {
+      if (c.chan==3) break;
       // best way i could find to do signed :/
       signed char signVal=c.value;
       chan[c.chan].tfx.offset=signVal;
       break;
     }
     case DIV_CMD_SAMPLE_MODE:
+      if (c.chan==3) break;
       if (c.value>0) {
         chan[c.chan].nextPSGMode.val|=8;
       } else {
@@ -933,6 +996,7 @@ int DivPlatformAY8910::dispatch(DivCommand c) {
       }
       break;
     case DIV_CMD_SAMPLE_POS:
+      if (c.chan==3) break;
       chan[c.chan].dac.pos=c.value;
       chan[c.chan].dac.setPos=true;
       //if (dumpWrites) addWrite(0xffff0005,chan[c.chan].dac.pos);
@@ -1055,7 +1119,11 @@ void DivPlatformAY8910::reset() {
   memset(regPool,0,16);
   for (int i=0; i<4; i++) {
     chan[i]=DivPlatformAY8910::Channel(parent->song.compatFlags.linearPitch);
-    chan[i].pitchTable=&pitchTable;
+    if (i==3) {
+      chan[i].pitchTable=&envPitchTable;
+    } else {
+      chan[i].pitchTable=&pitchTable;
+    }
     chan[i].std.setEngine(parent);
     chan[i].vol=0x0f;
   }
@@ -1117,6 +1185,7 @@ void DivPlatformAY8910::notifyPitchTable(int sample) {
   samplePitchTable.update<Channel>(chan,4,parent->song.tuning,chipClock,CHIP_DIVIDER,0xfff,true,parent->song.compatFlags.linearPitch,sample);
   if (sample==-1) {
     pitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER,0xfff,true,parent->song.compatFlags.linearPitch);
+    envPitchTable.init(parent->song.tuning,chipClock,CHIP_DIVIDER*16.0,0xffff,true,parent->song.compatFlags.linearPitch);
   }
 }
 

@@ -118,6 +118,7 @@ class DivPlatformAY8910: public DivDispatch {
     ay8910_device* ay;
     DivDispatchOscBuffer* oscBuf[3];
     DivPitchTable pitchTable;
+    DivPitchTable envPitchTable;
     DivPitchTableManager samplePitchTable;
     unsigned char regPool[16];
     unsigned char lastBusy;
