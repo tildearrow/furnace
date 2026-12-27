@@ -1024,7 +1024,29 @@ void DivPlatformOPN::tick(bool sysTick) {
   /// - CSM -
   ///
   if (extMode) {
-    // TODO: CSM macros...
+    // run macros
+    csmChan[0].std.next();
+
+    // arp macro
+    if (NEW_ARP_STRAT) {
+      csmChan[0].handleArp();
+    } else if (csmChan[0].std.arp.had && !csmChan[0].rawFreq) {
+      if (!csmChan[0].inPorta) {
+        csmChan[0].baseFreq=csmChan[0].calcBaseFreq(parent->calcArp(csmChan[0].note,csmChan[0].std.arp.val));
+      }
+      csmChan[0].freqChanged=true;
+    }
+
+    // pitch macro
+    if (csmChan[0].std.pitch.had) {
+      if (csmChan[0].std.pitch.mode) {
+        csmChan[0].pitch2+=csmChan[0].std.pitch.val;
+        CLAMP_VAR(csmChan[0].pitch2,-65535,65535);
+      } else {
+        csmChan[0].pitch2=csmChan[0].std.pitch.val;
+      }
+      csmChan[0].freqChanged=true;
+    }
 
     // handle frequency changes
     if (csmChan[0].freqChanged) {
@@ -2667,6 +2689,7 @@ int DivPlatformOPN::dispatchCSM(DivCommand c) {
       csmChan[c.chan].keyOff=true;
       csmChan[c.chan].keyOn=false;
       csmChan[c.chan].active=false;
+      csmChan[c.chan].macroInit(NULL);
       break;
     case DIV_CMD_NOTE_OFF_ENV:
       csmChan[c.chan].keyOff=true;
