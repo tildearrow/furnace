@@ -510,6 +510,11 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
       w->writeC(write.addr&0xff);
       w->writeC(write.val);
       break;
+    case DIV_SYSTEM_PWM:
+      w->writeC(0xb2);
+      w->writeC(baseAddr2|((write.addr&7)<<4)|((write.val&0xfff)>>8));
+      w->writeC(write.val&0xff);
+      break;
     case DIV_SYSTEM_MSM6258:
       w->writeC(0xb7);
       w->writeC(baseAddr2|(write.addr&0x7f));
@@ -714,6 +719,7 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
   bool writePCESamples=false;
   bool writeVOXSamples=false;
   bool writeLynxSamples=false;
+  int writePWMSamples=-1;
   DivDispatch* writeADPCM_OPNA[2]={NULL,NULL};
   DivDispatch* writeADPCM_OPNB[2]={NULL,NULL};
   DivDispatch* writeADPCM_Y8950[2]={NULL,NULL};
@@ -1257,6 +1263,22 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
           writeRF5C68[0]=disCont[i].dispatch;
         }
         break;
+      case DIV_SYSTEM_PWM:
+        if (!hasPWM) {
+          hasPWM=disCont[i].dispatch->chipClock;
+          // TODO: check this!
+          CHIP_VOL(17,0.72);
+          willExport[i]=true;
+          writePWMSamples=i;
+        } else if (!(hasPWM&0x40000000)) {
+          isSecond[i]=true;
+          CHIP_VOL_SECOND(17,0.72);
+          willExport[i]=true;
+          hasPWM|=0x40000000;
+          howManyChips++;
+          logW("two PWM chips! we currently only support data for a single chip...");
+        }
+        break;
       case DIV_SYSTEM_MSM6258:
         if (!hasOKIM6258) {
           hasOKIM6258=disCont[i].dispatch->chipClock;
@@ -1647,6 +1669,18 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
     }
   }
 
+  if (writePWMSamples>=0 && !directStream) for (int i=0; i<song.sampleLen; i++) {
+    int mult=song.systemFlags[writePWMSamples].getInt("outMax",255);
+    DivSample* sample=song.sample[i];
+    w->writeC(0x67);
+    w->writeC(0x66);
+    w->writeC(3);
+    w->writeI(sample->samples*2);
+    for (unsigned int j=0; j<sample->samples; j++) {
+      w->writeS(((unsigned short)(sample->data16[j]^0x8000)*mult)>>16);
+    }
+  }
+
   for (int i=0; i<2; i++) {
     // SegaPCM
     if (writeSegaPCM[i]!=NULL && writeSegaPCM[i]->getSampleMemUsage(0)>0) {
@@ -2013,6 +2047,30 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
             w->writeC(0x92);
             w->writeC(streamID);
             w->writeI(16000); // default
+            streamID++;
+          }
+          break;
+        case DIV_SYSTEM_PWM:
+          for (int j=0; j<song.systemChans[i]; j++) {
+            w->writeC(0x90);
+            w->writeC(streamID);
+            w->writeC(isSecond[i]?0x91:0x11);
+            w->writeC(0); // port
+            if (song.systemChans[i]==1) {
+              w->writeC(0x04); // DAC
+            } else {
+              w->writeC(0x02+(j&1)); // left/right DAC
+            }
+
+            w->writeC(0x91);
+            w->writeC(streamID);
+            w->writeC(3);
+            w->writeC(1);
+            w->writeC(0);
+
+            w->writeC(0x92);
+            w->writeC(streamID);
+            w->writeI(8000); // default
             streamID++;
           }
           break;

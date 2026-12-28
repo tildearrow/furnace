@@ -461,13 +461,14 @@ template<const int bits, const int shift> int effectValLongShift(unsigned char c
 
 // these are channel definition helpers.
 
-template<int type, DivInstrumentType insType, DivInstrumentType insType2=DIV_INS_NULL> std::function<DivChanDef(unsigned short)> stockChanDef=[](unsigned short ch) -> DivChanDef {
+template<int type, DivInstrumentType insType, DivInstrumentType insType2=DIV_INS_NULL, DivChanFlags flags=DIV_CHFLAG_NONE> std::function<DivChanDef(unsigned short)> stockChanDef=[](unsigned short ch) -> DivChanDef {
   return DivChanDef(
     fmt::sprintf(_("Channel %d"),ch+1),
     fmt::sprintf("%d",ch+1),
     type,
     insType,
-    insType2
+    insType2,
+    flags
   );
 };
 
@@ -2840,6 +2841,14 @@ void DivEngine::registerSystems() {
       {0x1F, {DIV_CMD_KLATTSCH_BW_SCALE, _("1Fxx: Formant bandwidth scale (01-FF: xx/64; 00: instrument default)")}},
       {0x20, {DIV_CMD_KLATTSCH_FORMANT_SHIFT, _("20xx: Formant shift (01-FF: xx/64; 00: instrument default)")}},
     }
+  );
+
+  sysDefs[DIV_SYSTEM_PWM]=new DivSysDef(
+    _("32X PWM"), NULL, 0xdd, 0, 1, 1, 2,
+    false, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_16BIT, 0, 256, DIV_SYSTEM_NULL,
+    _("2026 is over. here's your PWM.\nnow don't tell emoji man about it or I will remove this chip!"),
+    DivChanDefFunc(stockChanDef<DIV_CH_PCM,DIV_INS_AMIGA,DIV_INS_NULL,DIV_CHFLAG_NO_VOLUME>),
+    {}
   );
 
   sysDefs[DIV_SYSTEM_DUMMY]=new DivSysDef(

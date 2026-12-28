@@ -65,6 +65,20 @@ void initSystemPresetsGameConsoles(std::vector<FurnaceGUISysCategory>& sysCatego
         )
       }
     );
+    SUB_ENTRY(
+      _("Sega Genesis (with Sega 32X)"), {
+        CH(DIV_SYSTEM_YM2612_NEW, 1.0f, 0, ""),
+        CH(DIV_SYSTEM_SMS, 0.5f, 0, ""),
+        CH(DIV_SYSTEM_PWM, 1.0f, 0, "")
+      }
+    );
+    SUB_ENTRY(
+      _("Sega Genesis (extended channel 3 with Sega 32X)"), {
+        CH(DIV_SYSTEM_YM2612_EXT_NEW, 1.0f, 0, ""),
+        CH(DIV_SYSTEM_SMS, 0.5f, 0, ""),
+        CH(DIV_SYSTEM_PWM, 1.0f, 0, "")
+      }
+    );
   ENTRY(
     _("Sega Master System"), {
       CH(DIV_SYSTEM_SMS, 1.0f, 0, "")

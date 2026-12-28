@@ -90,6 +90,7 @@
 #include "platform/sid2.h"
 #include "platform/sid3.h"
 #include "platform/multipcm.h"
+#include "platform/pwm.h"
 #include "platform/dummy.h"
 #include "../ta-log.h"
 #include "song.h"
@@ -826,6 +827,9 @@ void DivDispatchContainer::init(DivSystem sys, DivEngine* eng, int chanCount, do
       break;
     case DIV_SYSTEM_PCM_DAC:
       dispatch=new DivPlatformPCMDAC;
+      break;
+    case DIV_SYSTEM_PWM:
+      dispatch=new DivPlatformPWM;
       break;
     case DIV_SYSTEM_ESFM:
       dispatch=new DivPlatformESFM;

@@ -257,6 +257,7 @@ the channel count is stored in the file in order to allow Furnace to load files 
 - 0xda: SCSP - 32 channels (UNAVAILABLE)
 - 0xdb: YMF271 (OPX) - 48 channels (UNAVAILABLE)
 - 0xdc: RF5C400 - 32 channels (UNAVAILABLE)
+- 0xdd: 32X PWM - 1 channel
 - 0xe0: QSound - 19 channels
 - 0xe1: PS1 - 24 channels (UNAVAILABLE)
 - 0xe2: C64 (6581) with PCM - 4 channels

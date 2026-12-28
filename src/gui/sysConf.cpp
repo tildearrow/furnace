@@ -3088,6 +3088,55 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }*/
       break;
     }
+    case DIV_SYSTEM_PWM: {
+      int outMax=flags.getInt("outMax",255);
+
+      double customClock=flags.getInt("customClock",0);
+      bool usingCustomClock=customClock>=MIN_CUSTOM_CLOCK;
+
+      if (!usingCustomClock) customClock=COLOR_NTSC*45.0/7.0;
+
+      int minSafe=round(customClock/150000);
+      int maxSafe=round(customClock/20000);
+
+      ImGui::Text(_("Output resolution:"));
+      pushWarningColor(outMax<minSafe || outMax>maxSafe);
+      if (ImGui::InputInt("##OutMax",&outMax,1,16)) {
+        if (outMax<1) outMax=1;
+        if (outMax>4095) outMax=4095;
+        altered=true;
+      } rightClickable
+
+      double mixRate=customClock/(double)(outMax+1);
+
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip(_(
+          "mixing rate: %.1fHz\n"
+          "\n"
+          "common resolutions:\n"
+          "- 255: 8-bit\n"
+          "- 511: 9-bit\n"
+          "- 1023: 10-bit\n"
+          "\n"
+          "%d is safe minimum.\n"
+          "going lower may introduce excessive CPU load.\n\n"
+          "%d is safe maximum.\n"
+          "any higher and it'll pierce your ears."),
+          mixRate,minSafe,maxSafe
+        );
+      }
+
+      ImGui::Text("mixing rate: %.1fHz",mixRate);
+
+      popWarningColor();
+
+      if (altered) {
+        e->lockSave([&]() {
+          flags.set("outMax",outMax);
+        });
+      }
+      break;
+    }
     case DIV_SYSTEM_BUBSYS_WSG:
     case DIV_SYSTEM_PET:
     case DIV_SYSTEM_GA20:
