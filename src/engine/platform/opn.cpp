@@ -661,11 +661,9 @@ void DivPlatformOPN::tick(bool sysTick) {
     if (i==2 && extMode) continue;
 
     if (chan[i].freqChanged) {
-      // in raw frequency mode we pass the base freq and add the pitch
-      // TODO: wait! there is a typo!
-      // pitch should be pitch2, right?!
+      // in raw frequency mode we pass the base freq and add the pitch macro
       if (chan[i].rawFreq) {
-        chan[i].freq=(chan[i].baseFreq+chan[i].pitch)&0x3fff;
+        chan[i].freq=(chan[i].baseFreq+chan[i].pitch2)&0x3fff;
       } else if (parent->song.compatFlags.linearPitch) {
         // linear pitch. use calcFreq.
         chan[i].freq=parent->calcFreq(chan[i].baseFreq,chan[i].pitch,chan[i].fixedArp?chan[i].baseNoteOverride:chan[i].arpOff,chan[i].fixedArp,false,2,chan[i].pitch2,chipClock,CHIP_FREQBASE,11,chan[i].state.block);
