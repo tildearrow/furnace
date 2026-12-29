@@ -274,11 +274,6 @@ void DivPlatformSwan::tick(bool sysTick) {
   }
   rWrite(0x10,sndCtrl);
 
-  // fucking force the stupid thing...
-  if (dumpWrites) {
-    addWrite(0x09,0);
-  }
-
   while (!postDACWrites.empty()) {
     const DivRegWrite& w=postDACWrites.back();
     if (dumpWrites) addWrite(w.addr,w.val);
