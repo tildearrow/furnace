@@ -1999,6 +1999,7 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
           }
           break;
         case DIV_SYSTEM_SWAN:
+          logW("WE ARE WRITING 90 AT %x",w->tell());
           w->writeC(0x90);
           w->writeC(streamID);
           w->writeC(isSecond[i]?0xa1:0x21);
