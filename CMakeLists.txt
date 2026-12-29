@@ -833,6 +833,7 @@ src/engine/filePlayer.cpp
 src/engine/filter.cpp
 src/engine/instrument.cpp
 src/engine/legacyChipUpgrade.cpp
+src/engine/legacyEnvelope.cpp
 src/engine/legacySample.cpp
 src/engine/macroInt.cpp
 src/engine/pattern.cpp

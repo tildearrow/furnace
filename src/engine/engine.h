@@ -1274,6 +1274,12 @@ class DivEngine {
   bool upgradeSong();
 
   /**
+   * convert legacy SSG envelope effects and macros to envelope channel.
+   * @return true if legacy envelope is detected and has been converted.
+   */
+  bool convertLegacySSGEnvelope();
+
+  /**
    * swap two chips.
    * @param src the first chip.
    * @param dest the second chip.
