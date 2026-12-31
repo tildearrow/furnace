@@ -106,6 +106,36 @@ void DivPlatformSNES::acquire(short** buf, size_t len) {
 }
 
 void DivPlatformSNES::tick(bool sysTick) {
+  // perform sample loading if necessary
+  if (sysTick) {
+    if (sampleLoadLen>0 && sampleLoadIndexEffective<parent->song.sampleLen) {
+      DivSample* s=parent->getSample(sampleLoadIndexEffective);
+      unsigned int bytesToLoad=sampleLoadSpeed;
+
+      logD("SNES: loading sample %d to $%.4x... (%d/%d)",sampleLoadIndexEffective,sampleLoadAddr,sampleLoadPos,sampleLoadLen);
+
+      for (; sampleLoadPos<sampleLoadLen && (--bytesToLoad); sampleLoadPos++) {
+        if (sampleLoadPos>=s->samples) {
+          // end of sample marker
+          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=0xff;
+        } else {
+          signed char val=s->data8[sampleLoadPos];
+          CLAMP_VAR(val,-127,126);
+          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=(val>0)?(val|0x80):(0-val);
+        }
+
+        if (sampleLoadPos==0xffff) {
+          sampleLoadLen=0;
+          break;
+        }
+      }
+
+      if (sampleLoadPos>=sampleLoadLen) {
+        sampleLoadLen=0;
+      }
+    }
+  }
+
   // KON/KOFF can't be written several times per one sample
   // so they have to be accumulated
   unsigned char kon=0;
@@ -607,6 +637,38 @@ int DivPlatformSNES::dispatch(DivCommand c) {
       dryVolR=c.value;
       writeDryVol=true;
       break;
+    case DIV_CMD_RAM_LOAD:
+      if (c.value2==1) {
+        sampleLoadIndex&=0x00ff;
+        sampleLoadIndex|=(c.value&0xff)<<8;
+      } else if (c.value2==0) {
+        sampleLoadIndex&=0xff00;
+        sampleLoadIndex|=(c.value&0xff);
+
+        // start loading now
+        if (sampleLoadIndex<parent->song.sampleLen) {
+          DivSample* s=parent->getSample(sampleLoadIndex);
+
+          // +32 for end of sample marker
+          sampleLoadLen=MIN(65535,s->samples+32);
+          sampleLoadPos=0;
+          sampleOff[sampleLoadIndex]=sampleLoadAddr;
+          sampleLoadIndexEffective=sampleLoadIndex;
+          logD("sample load ready for sample %d at $%.4x ($%.4x bytes)",sampleLoadIndex,sampleLoadAddr,sampleLoadLen);
+        } else {
+          logW("tried to load invalid sample %d!",sampleLoadIndex);
+        }
+      }
+      break;
+    case DIV_CMD_RAM_LOAD_ADDR:
+      if (c.value2==1) {
+        sampleLoadAddr&=0x00ff;
+        sampleLoadAddr|=(c.value&0xff)<<8;
+      } else if (c.value2==0) {
+        sampleLoadAddr&=0xff00;
+        sampleLoadAddr|=(c.value&0xff);
+      }
+      break;
     case DIV_CMD_GET_VOLMAX:
       return 127;
       break;
@@ -864,6 +926,14 @@ void DivPlatformSNES::reset() {
   writes.clear();
 
   memcpy(sampleMem,copyOfSampleMem,65536);
+  memcpy(sampleOff,sampleOffOrig,32768*sizeof(unsigned int));
+
+  sampleLoadAddr=0;
+  sampleLoadLen=0;
+  sampleLoadPos=0;
+  sampleLoadIndex=0; // idle
+  sampleLoadIndexEffective=0;
+
   dsp.init(sampleMem);
   dsp.set_output(NULL,0);
   dsp.setupInterpolation(!interpolationOff);
@@ -1012,6 +1082,7 @@ const void* DivPlatformSNES::compileSampleMem(int index, size_t& size) {
 void DivPlatformSNES::renderSamples(int sysID) {
   memset(copyOfSampleMem,0,65536);
   memset(sampleOff,0,32768*sizeof(unsigned int));
+  memset(sampleOffOrig,0,32768*sizeof(unsigned int));
   memset(sampleLoaded,0,32768*sizeof(bool));
 
   memCompo=DivMemoryComposition();
@@ -1041,14 +1112,14 @@ void DivPlatformSNES::renderSamples(int sysID) {
   for (int i=0; i<parent->song.sampleLen; i++) {
     DivSample* s=parent->song.sample[i];
     if (!s->renderOn[0][sysID]) {
-      sampleOff[i]=0;
+      sampleOffOrig[i]=0;
       continue;
     }
 
     int length=s->lengthBRR+((s->loop && s->depth!=DIV_SAMPLE_DEPTH_BRR)?9:0);
     int actualLength=MIN((int)(getSampleMemCapacity()-memPos)/9*9,length);
     if (actualLength>0) {
-      sampleOff[i]=memPos;
+      sampleOffOrig[i]=memPos;
       memcpy(&copyOfSampleMem[memPos],s->dataBRR,actualLength);
       // inject loop if needed
       if (s->loop) {
@@ -1083,7 +1154,7 @@ void DivPlatformSNES::renderSamples(int sysID) {
       continue;
     }
 
-    int start=sampleOff[i];
+    int start=sampleOffOrig[i];
     int end=MIN(start+MAX(s->lengthBRR+((s->loop && s->depth!=DIV_SAMPLE_DEPTH_BRR)?9:0),1),getSampleMemCapacity());
     int loop=MAX(start,end-1);
     if (s->isLoopable()) {
@@ -1103,6 +1174,7 @@ void DivPlatformSNES::renderSamples(int sysID) {
   memCompo.capacity=65536;
   memCompo.used=sampleMemLen+echoDelay*2048;
   memcpy(sampleMem,copyOfSampleMem,65536);
+  memcpy(sampleOff,sampleOffOrig,32768*sizeof(unsigned int));
 }
 
 void DivPlatformSNES::setFlags(const DivConfig& flags) {
@@ -1128,6 +1200,8 @@ void DivPlatformSNES::setFlags(const DivConfig& flags) {
 
   interpolationOff=flags.getBool("interpolationOff",false);
   antiClick=flags.getBool("antiClick",true);
+
+  sampleLoadSpeed=CLAMP(flags.getInt("sampleLoadSpeed",512),1,8192);
 
   notifyPitchTable();
 }
@@ -1159,11 +1233,13 @@ void DivPlatformSNES::quit() {
 // initialization of important arrays
 DivPlatformSNES::DivPlatformSNES() {
   sampleOff=new unsigned int[32768];
+  sampleOffOrig=new unsigned int[32768];
   sampleLoaded=new bool[32768];
 }
 
 DivPlatformSNES::~DivPlatformSNES() {
   delete[] sampleOff;
+  delete[] sampleOffOrig;
   delete[] sampleLoaded;
   samplePitchTable.destroy<Channel>(chan,8);
 }

@@ -2240,6 +2240,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
 
       bool interpolationOff=flags.getBool("interpolationOff",false);
       bool antiClick=flags.getBool("antiClick",true);
+      int sampleLoadSpeed=flags.getInt("sampleLoadSpeed",256);
 
       ImGui::Text(_("Volume scale:"));
       if (CWSliderInt(_("Left##VolScaleL"),&vsL,0,127)) {
@@ -2364,6 +2365,13 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
         altered=true;
       }
 
+      ImGui::Text(_("Sample load speed (bytes/tick):"));
+      if (CWSliderInt("##LoadSpeed",&sampleLoadSpeed,1,8192)) {
+        if (sampleLoadSpeed<1) sampleLoadSpeed=1;
+        if (sampleLoadSpeed>8192) sampleLoadSpeed=8192;
+        altered=true;
+      } rightClickable
+
       if (altered) {
         e->lockSave([&]() {
           flags.set("volScaleL",127-vsL);
@@ -2384,6 +2392,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
           flags.set("echoMask",echoMask);
           flags.set("interpolationOff",interpolationOff);
           flags.set("antiClick",antiClick);
+          flags.set("sampleLoadSpeed",sampleLoadSpeed);
         });
       }
 
