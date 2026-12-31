@@ -118,7 +118,7 @@ void DivPlatformSNES::tick(bool sysTick) {
         sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=s->dataBRR[sampleLoadPos];
 
         // inject loop if needed
-        if (sampleLoadPos==sampleLoadLen-9) {
+        if (sampleLoadPos>9 && (int)sampleLoadPos==(int)sampleLoadLen-9) {
           if (s->loop) {
             sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]|=3;
           } else {
