@@ -1,0 +1,845 @@
+/**
+ * Furnace Tracker - multi-system chiptune tracker
+ * Copyright (C) 2021-2026 tildearrow and contributors
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+#include "ym2612.h"
+#include "../engine.h"
+#include "../../ta-log.h"
+#include <string.h>
+#include <math.h>
+
+#define CHIP_FREQBASE fmFreqBase
+#define CHIP_DIVIDER fmDivBase
+
+void DivPlatformYM2612::processDAC(int iRate) {
+  if (interruptSim>0) {
+    interruptSim--;
+    return;
+  }
+  if (softPCM) {
+    softPCMTimer+=chipClock/576;
+    while (softPCMTimer>iRate) {
+      softPCMTimer-=iRate;
+
+      int sample=0;
+      for (int i=5; i<7; i++) {
+        if (chan[i].dacSample!=-1) {
+          DivSample* s=parent->getSample(chan[i].dacSample);
+          if (!isMuted[i] && s->samples>0 && chan[i].dacPos<s->samples) {
+            if (parent->song.compatFlags.noOPN2Vol) {
+              chan[i].dacOutput=s->data8[chan[i].dacDirection?(s->samples-chan[i].dacPos-1):chan[i].dacPos];
+            } else {
+              chan[i].dacOutput=(s->data8[chan[i].dacDirection?(s->samples-chan[i].dacPos-1):chan[i].dacPos]*dacVolTable[chan[i].outVol])>>7;
+            }
+            sample+=chan[i].dacOutput;
+          } else {
+            chan[i].dacOutput=0;
+          }
+          chan[i].dacPeriod+=chan[i].dacRate;
+          if (chan[i].dacPeriod>=(chipClock/576)) {
+            if (s->samples>0) {
+              while (chan[i].dacPeriod>=(chipClock/576)) {
+                ++chan[i].dacPos;
+                if (!chan[i].dacDirection && (s->isLoopable() && chan[i].dacPos>=(unsigned int)s->loopEnd)) {
+                  chan[i].dacPos=s->loopStart;
+                } else if (chan[i].dacPos>=s->samples) {
+                  chan[i].dacSample=-1;
+                  chan[i].dacPeriod=0;
+                  break;
+                }
+                chan[i].dacPeriod-=(chipClock/576);
+              }
+            } else {
+              chan[i].dacSample=-1;
+            }
+          }
+        }
+      }
+      //sample>>=1;
+      if (sample<-128) sample=-128;
+      if (sample>127) sample=127;
+      dacWrite=(unsigned char)(sample+0x80);
+    }
+  } else {
+    if (chan[5].dacMode && chan[5].dacSample!=-1) {
+      // artificial limit
+      chan[5].dacPeriod+=MIN(192000,chan[5].dacRate);
+      while (chan[5].dacPeriod>=iRate) {
+        DivSample* s=parent->getSample(chan[5].dacSample);
+        if (s->samples>0 && chan[5].dacPos<s->samples) {
+          if (!isMuted[5]) {
+            int sample;
+            if (parent->song.compatFlags.noOPN2Vol) {
+              sample=s->data8[chan[5].dacDirection?(s->samples-chan[5].dacPos-1):chan[5].dacPos];
+            } else {
+              sample=(s->data8[chan[5].dacDirection?(s->samples-chan[5].dacPos-1):chan[5].dacPos]*dacVolTable[chan[5].outVol])>>7;
+            }
+            dacWrite=(unsigned char)(sample+0x80);
+          }
+          chan[5].dacPos++;
+          chan[5].dacPeriod-=iRate;
+          if (!chan[5].dacDirection && (s->isLoopable() && chan[5].dacPos>=(unsigned int)s->loopEnd)) {
+            chan[5].dacPos=s->loopStart;
+          } else if (chan[5].dacPos>=s->samples) {
+            chan[5].dacSample=-1;
+            if (parent->song.compatFlags.brokenDACMode) {
+              rWrite(0x2b,0);
+            }
+            chan[5].dacPeriod=0;
+            break;
+          }
+        } else {
+          chan[5].dacSample=-1;
+          chan[5].dacPeriod=0;
+          break;
+        }
+      }
+    }
+  }
+}
+
+void DivPlatformYM2612::acquire_nuked(short** buf, size_t len) {
+  thread_local short o[2];
+  thread_local int os[2];
+
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->begin(len);
+  }
+
+  for (size_t h=0; h<len; h++) {
+    processDAC(rate);
+
+    if (delay>0) delay--;
+
+    os[0]=0; os[1]=0;
+    for (int i=0; i<6; i++) {
+      if (!writes.empty()) {
+        QueuedWrite& w=writes.front();
+        if (delay<=0 || w.urgent) {
+          if (w.addr==0xfffffffe) {
+            delay=w.val*3;
+            writes.pop_front();
+          } else if (w.addrOrVal) {
+            //logV("%.3x=%.2x",w.addr,w.val);
+            OPN2_Write(&fm,0x1+((w.addr>>8)<<1),w.val);
+            regPool[w.addr&0x1ff]=w.val;
+            writes.pop_front();
+
+            if (dacWrite>=0) {
+              if (!canWriteDAC) {
+                canWriteDAC=true;
+              } else {
+                urgentWrite(0x2a,dacWrite);
+                dacWrite=-1;
+                canWriteDAC=writes.empty();
+              }
+            }
+          } else {
+            if (fm.write_busy==0) {
+              OPN2_Write(&fm,0x0+((w.addr>>8)<<1),w.addr);
+              w.addrOrVal=true;
+            }
+          }
+        } else {
+          if (dacWrite>=0) {
+            if (!canWriteDAC) {
+              canWriteDAC=true;
+            } else {
+              urgentWrite(0x2a,dacWrite);
+              dacWrite=-1;
+              canWriteDAC=writes.empty();
+            }
+          }
+        }
+      } else {
+        canWriteDAC=true;
+        if (dacWrite>=0) {
+          urgentWrite(0x2a,dacWrite);
+          dacWrite=-1;
+        }
+        flushFirst=false;
+      }
+      
+      OPN2_Clock(&fm,o);
+      if (chipType==2) {
+        os[0]+=CLAMP(o[0],-8192,8191);
+        os[1]+=CLAMP(o[1],-8192,8191);
+      } else {
+        os[0]+=o[0];
+        os[1]+=o[1];
+      }
+      //OPN2_Write(&fm,0,0);
+      if (i==5) {
+        if (fm.dacen) {
+          if (softPCM) {
+            oscBuf[5]->putSample(h,chan[5].dacOutput<<6);
+            oscBuf[6]->putSample(h,chan[6].dacOutput<<6);
+          } else {
+            oscBuf[i]->putSample(h,((fm.dacdata^0x100)-0x100)<<6);
+            oscBuf[6]->putSample(h,0);
+          }
+        } else {
+          oscBuf[i]->putSample(h,CLAMP(fm.ch_out[i]<<(chipType==2?1:6),-32768,32767));
+          oscBuf[6]->putSample(h,0);
+        }
+      } else {
+        oscBuf[i]->putSample(h,CLAMP(fm.ch_out[i]<<(chipType==2?1:6),-32768,32767));
+      }
+    }
+    
+    if (chipType!=2) os[0]=(os[0]<<5);
+    if (os[0]<-32768) os[0]=-32768;
+    if (os[0]>32767) os[0]=32767;
+
+    if (chipType!=2) os[1]=(os[1]<<5);
+    if (os[1]<-32768) os[1]=-32768;
+    if (os[1]>32767) os[1]=32767;
+  
+    buf[0][h]=os[0];
+    buf[1][h]=os[1];
+  }
+
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->end(len);
+  }
+}
+
+void DivPlatformYM2612::acquire_ymfm(short** buf, size_t len) {
+  thread_local int os[2];
+
+  ymfm::ym2612::fm_engine* fme=fm_ymfm->debug_engine();
+
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->begin(len);
+  }
+
+  for (size_t h=0; h<len; h++) {
+    processDAC(rate);
+
+    if (delay>0) delay--;
+  
+    os[0]=0; os[1]=0;
+    if (!writes.empty()) {
+      QueuedWrite& w=writes.front();
+      if (delay<=0 || w.urgent) {
+        if (w.addr==0xfffffffe) {
+          delay=w.val;
+        } else {
+          fm_ymfm->write(0x0+((w.addr>>8)<<1),w.addr);
+          fm_ymfm->write(0x1+((w.addr>>8)<<1),w.val);
+          regPool[w.addr&0x1ff]=w.val;
+        }
+        writes.pop_front();
+
+        if (dacWrite>=0) {
+          if (!canWriteDAC) {
+            canWriteDAC=true;
+          } else {
+            urgentWrite(0x2a,dacWrite);
+            dacWrite=-1;
+            canWriteDAC=writes.empty();
+          }
+        }
+      } else {
+        if (dacWrite>=0) {
+          if (!canWriteDAC) {
+            canWriteDAC=true;
+          } else {
+            urgentWrite(0x2a,dacWrite);
+            dacWrite=-1;
+            canWriteDAC=writes.empty();
+          }
+        }
+      }
+    } else {
+      canWriteDAC=true;
+      if (dacWrite>=0) {
+        urgentWrite(0x2a,dacWrite);
+        dacWrite=-1;
+      }
+      flushFirst=false;
+    }
+    
+    if (chipType==1) {
+      fm_ymfm->generate(&out_ymfm);
+    } else {
+      ((ymfm::ym3438*)fm_ymfm)->generate(&out_ymfm);
+    }
+    iface.clock();
+    os[0]=out_ymfm.data[0];
+    os[1]=out_ymfm.data[1];
+    //OPN2_Write(&fm,0,0);
+
+    for (int i=0; i<6; i++) {
+      int chOut=(fme->debug_channel(i)->debug_output(0)+fme->debug_channel(i)->debug_output(1))<<5;
+      if (chOut<-32768) chOut=-32768;
+      if (chOut>32767) chOut=32767;
+      if (i==5) {
+        if (fm_ymfm->debug_dac_enable()) {
+          if (softPCM) {
+            oscBuf[5]->putSample(h,chan[5].dacOutput<<6);
+            oscBuf[6]->putSample(h,chan[6].dacOutput<<6);
+          } else {
+            oscBuf[i]->putSample(h,((fm_ymfm->debug_dac_data()^0x100)-0x100)<<6);
+            oscBuf[6]->putSample(h,0);
+          }
+        } else {
+          oscBuf[i]->putSample(h,chOut);
+          oscBuf[6]->putSample(h,0);
+        }
+      } else {
+        oscBuf[i]->putSample(h,chOut);
+      }
+    }
+    
+    if (os[0]<-32768) os[0]=-32768;
+    if (os[0]>32767) os[0]=32767;
+
+    if (os[1]<-32768) os[1]=-32768;
+    if (os[1]>32767) os[1]=32767;
+  
+    buf[0][h]=os[0];
+    buf[1][h]=os[1];
+  }
+
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->end(len);
+  }
+}
+
+const unsigned char chanMap276[6]={
+  1, 5, 3, 0, 4, 2
+};
+
+// thanks LTVA
+inline void DivPlatformYM2612::acquire276OscSub(int h) {
+  if (fm_276.fsm_cnt2[1]==0 && llePrevCycle!=0) {
+    lleCycle=0;
+  }
+
+  llePrevCycle=fm_276.fsm_cnt2[1];
+
+  if (fm_276.flags==fmopn2_flags_ym3438) {
+    lleOscData[lleCycle/(24*2)]+=fm_276.out_l+fm_276.out_r;
+
+    lleCycle++;
+
+    if (lleCycle==(144*2)) {
+      lleCycle=0;
+
+      for (int i=0; i<6; i++) {
+        if ((softPCM && ((chanMap276[i]!=5) || !chan[5].dacMode)) || (!softPCM)) {
+          oscBuf[chanMap276[i]]->putSample(h,lleOscData[i]);
+        }
+        lleOscData[i]=0;
+      }
+
+      if (softPCM && chan[5].dacMode) {
+        oscBuf[5]->putSample(h,chan[5].dacOutput<<6);
+        oscBuf[6]->putSample(h,chan[6].dacOutput<<6);
+      } else {
+        oscBuf[6]->putSample(h,0);
+      }
+    }
+  } else {
+    for (int i=0; i<6; i++) {
+      if (lleCycle==((7+i)*12)) {
+        oscBuf[i]->putSample(h,(fm_276.osc_out>>1)*4);
+      }
+    }
+
+    lleCycle++;
+
+    if (lleCycle==(144*2)) {
+      lleCycle=0;
+
+      for (int i=0; i<6; i++) {
+        // we cannot do this anymore
+        //oscBuf[i]->putSample(h,>>=1);
+      }
+
+      if (softPCM && chan[5].dacMode) {
+        oscBuf[5]->putSample(h,chan[5].dacOutput<<6);
+        oscBuf[6]->putSample(h,chan[6].dacOutput<<6);
+      } else {
+        oscBuf[6]->putSample(h,0);
+      }
+    }
+  }
+}
+
+// thanks LTVA
+void DivPlatformYM2612::acquire_nuked276(short** buf, size_t len) {
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->begin(len);
+  }
+
+  for (size_t h=0; h<len; h++) {
+    processDAC(rate);
+
+    int sum_l=0;
+    int sum_r=0;
+
+    int sample_l=0;
+    int sample_r=0;
+
+    bool was_reg_write=false;
+
+    //lleCycle=0;
+
+    if (delay>0) delay--;
+
+    if (!writes.empty()) {
+      QueuedWrite& w=writes.front();
+      if (delay<=0 || w.urgent) {
+        if (w.addr==0xfffffffe) {
+          delay=w.val;
+          writes.pop_front();
+        } else if (w.addrOrVal) {
+          //logV("%.3x=%.2x",w.addr,w.val);
+          //OPN2_Write(&fm,0x1+((w.addr>>8)<<1),w.val);
+          was_reg_write=true;
+
+          fm_276.input.address=w.addr<0x100?0:2;
+          fm_276.input.data=w.addr&0xff;
+          fm_276.input.wr=1;
+          FMOPN2_Clock(&fm_276,0);
+          sum_l+=fm_276.out_l;
+          sum_r+=fm_276.out_r;
+
+          acquire276OscSub(h);
+
+          fm_276.input.wr=0;
+          FMOPN2_Clock(&fm_276,1);
+          sum_l+=fm_276.out_l;
+          sum_r+=fm_276.out_r;
+
+          acquire276OscSub(h);
+
+          if (chipType==2) {
+            if (!o_bco && fm_276.o_bco) {
+              dacShifter=(dacShifter<<1)|fm_276.o_so;
+
+              if (o_lro!=fm_276.o_lro) {
+                if (o_lro)
+                  sample_l=dacShifter;
+                else
+                  sample_r=dacShifter;
+              }
+
+              o_lro=fm_276.o_lro;
+            }
+            o_bco=fm_276.o_bco;
+          }
+
+          for (int c=0; c<17; c++) {
+            FMOPN2_Clock(&fm_276,0);
+            sum_l+=fm_276.out_l;
+            sum_r+=fm_276.out_r;
+
+            acquire276OscSub(h);
+
+            FMOPN2_Clock(&fm_276,1);
+            sum_l+=fm_276.out_l;
+            sum_r+=fm_276.out_r;
+
+            acquire276OscSub(h);
+
+            if (chipType==2) {
+              if (!o_bco && fm_276.o_bco) {
+                dacShifter=(dacShifter<<1)|fm_276.o_so;
+
+                if (o_lro!=fm_276.o_lro) {
+                  if (o_lro)
+                    sample_l=dacShifter;
+                  else
+                    sample_r=dacShifter;
+                }
+
+                o_lro=fm_276.o_lro;
+              }
+              o_bco=fm_276.o_bco;
+            }
+          }
+
+          fm_276.input.address=w.addr<0x100?1:3;
+          fm_276.input.data=w.val;
+          fm_276.input.wr=1;
+          FMOPN2_Clock(&fm_276,0);
+          sum_l+=fm_276.out_l;
+          sum_r+=fm_276.out_r;
+          fm_276.input.wr=0;
+
+          acquire276OscSub(h);
+
+          FMOPN2_Clock(&fm_276,1);
+          sum_l+=fm_276.out_l;
+          sum_r+=fm_276.out_r;
+
+          acquire276OscSub(h);
+
+          if (chipType==2) {
+            if (!o_bco && fm_276.o_bco) {
+              dacShifter=(dacShifter<<1)|fm_276.o_so;
+
+              if (o_lro!=fm_276.o_lro) {
+                if (o_lro)
+                  sample_l=dacShifter;
+                else
+                  sample_r=dacShifter;
+              }
+
+              o_lro=fm_276.o_lro;
+            }
+            o_bco=fm_276.o_bco;
+          }
+
+          for (int c=0; c<83; c++) {
+            FMOPN2_Clock(&fm_276,0);
+            sum_l+=fm_276.out_l;
+            sum_r+=fm_276.out_r;
+
+            acquire276OscSub(h);
+
+            FMOPN2_Clock(&fm_276,1);
+            sum_l+=fm_276.out_l;
+            sum_r+=fm_276.out_r;
+
+            acquire276OscSub(h);
+
+            if (chipType==2) {
+              if (!o_bco && fm_276.o_bco) {
+                dacShifter=(dacShifter<<1)|fm_276.o_so;
+
+                if (o_lro!=fm_276.o_lro) {
+                  if (o_lro) {
+                    sample_l=dacShifter;
+                  } else {
+                    sample_r=dacShifter;
+                  }
+                }
+
+                o_lro=fm_276.o_lro;
+              }
+              o_bco=fm_276.o_bco;
+            }
+          }
+
+          regPool[w.addr&0x1ff]=w.val;
+          writes.pop_front();
+
+          if (dacWrite>=0) {
+            if (!canWriteDAC) {
+              canWriteDAC=true;
+            } else {
+              urgentWrite(0x2a,dacWrite);
+              dacWrite=-1;
+              canWriteDAC=writes.empty();
+            }
+          }
+        } else {
+          w.addrOrVal=true;
+        }
+      } else {
+        if (dacWrite>=0) {
+          if (!canWriteDAC) {
+            canWriteDAC=true;
+          } else {
+            urgentWrite(0x2a,dacWrite);
+            dacWrite=-1;
+            canWriteDAC=writes.empty();
+          }
+        }
+      }
+    } else {
+      canWriteDAC=true;
+      if (dacWrite>=0) {
+        urgentWrite(0x2a,dacWrite);
+        dacWrite=-1;
+      }
+      flushFirst=false;
+    }
+
+    for (int j=0; j<(was_reg_write?(144-83-19):144); j++) {
+      FMOPN2_Clock(&fm_276,0);
+      sum_l+=fm_276.out_l;
+      sum_r+=fm_276.out_r;
+
+      acquire276OscSub(h);
+
+      FMOPN2_Clock(&fm_276,1);
+      sum_l+=fm_276.out_l;
+      sum_r+=fm_276.out_r;
+
+      acquire276OscSub(h);
+
+      if (chipType==2) {
+        if (!o_bco && fm_276.o_bco) {
+          dacShifter=(dacShifter<<1)|fm_276.o_so;
+
+          if (o_lro!=fm_276.o_lro) {
+            if (o_lro)
+              sample_l=dacShifter;
+            else
+              sample_r=dacShifter;
+          }
+
+          o_lro=fm_276.o_lro;
+        }
+        o_bco=fm_276.o_bco;
+      }
+    }
+
+    if (chipType==2) {
+      buf[0][h]=sample_l;
+      buf[1][h]=sample_r;
+    } else {
+      buf[0][h]=(sum_l*3)>>2;
+      buf[1][h]=(sum_r*3)>>2;
+    }
+  }
+
+  for (int i=0; i<7; i++) {
+    oscBuf[i]->end(len);
+  }
+}
+
+void DivPlatformYM2612::acquire(short** buf, size_t len) {
+  if (useYMFM==2) {
+    acquire_nuked276(buf,len);
+  } else if (useYMFM==1) {
+    acquire_ymfm(buf,len);
+  } else {
+    acquire_nuked(buf,len);
+  }
+}
+
+void DivPlatformYM2612::fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len) {
+  writes.clear();
+  for (size_t i=0; i<len; i++) {
+    processDAC(sRate);
+
+    if (dacWrite>=0) {
+      urgentWrite(0x2a,dacWrite);
+      dacWrite=-1;
+    }
+
+    while (!writes.empty()) {
+      QueuedWrite& w=writes.front();
+      stream.push_back(DivDelayedWrite(i,w.addr,w.val));
+      writes.pop_front();
+    }
+  }
+  regWrites.clear();
+}
+
+DivSamplePos DivPlatformYM2612::getSamplePos(int ch) {
+  if (!chan[5].dacMode) return DivSamplePos();
+  if (ch<5) return DivSamplePos();
+  if (ch>5 && !softPCM) return DivSamplePos();
+  return DivSamplePos(
+    chan[ch].dacSample,
+    chan[ch].dacPos,
+    chan[ch].dacRate
+  );
+}
+
+float DivPlatformYM2612::getPostAmp() {
+  return 2.0f;
+}
+
+void DivPlatformYM2612::reset() {
+  DivPlatformOPN::reset();
+
+  if (useYMFM==2) {
+    dacShifter=0;
+    o_bco=0;
+    o_lro=0;
+
+    lleCycle=0;
+    llePrevCycle=0;
+
+    for (int i=0; i<6; i++) {
+      lleOscData[i]=0;
+    }
+
+    memset(&fm_276,0,sizeof(fmopn2_t));
+
+    fm_276.input.cs=1;
+    fm_276.input.rd=0;
+    fm_276.input.wr=0;
+    fm_276.input.address=0;
+    fm_276.input.data=0;
+
+    if (chipType==2) {
+      fm_276.flags=0;
+    } else {
+      fm_276.flags=fmopn2_flags_ym3438;
+    }
+
+    fm_276.input.ic=0;
+    for (int i=0; i<288; i++) {
+      FMOPN2_Clock(&fm_276,0);
+      FMOPN2_Clock(&fm_276,1);
+    }
+
+    fm_276.input.ic=1;
+    for (int i=0; i<288*2; i++) {
+      FMOPN2_Clock(&fm_276,0);
+      FMOPN2_Clock(&fm_276,1);
+    }
+
+    fm_276.input.ic=0;
+    for (int i=0; i<288*2; i++) {
+      FMOPN2_Clock(&fm_276,0);
+      FMOPN2_Clock(&fm_276,1);
+    }
+  } else if (useYMFM==1) {
+    fm_ymfm->reset();
+  }
+  OPN2_Reset(&fm);
+  switch (chipType) {
+    case 1: // YM2612
+      OPN2_SetChipType(&fm,ym3438_mode_ym2612);
+      break;
+    case 2: // YMF276
+      OPN2_SetChipType(&fm,ym3438_mode_opn);
+      break;
+    default: // YM3438
+      OPN2_SetChipType(&fm,0);
+      break;
+  }
+  OPN2_SetMSW(&fm,msw?1:0);
+
+  softPCMTimer=0;
+  flushFirst=false;
+  dacWrite=-1;
+  canWriteDAC=true;
+  interruptSim=0;
+
+  if (softPCM) {
+    chan[5].dacMode=true;
+    chan[6].dacMode=true;
+  }
+
+  // normal sample direction
+  if (dumpWrites) addWrite(0xffff0003,0);
+}
+
+int DivPlatformYM2612::getOutputCount() {
+  return 2;
+}
+
+int DivPlatformYM2612::getPortaFloor(int ch) {
+  return 60;
+}
+
+void DivPlatformYM2612::setYMFM(unsigned char use) {
+  useYMFM=use;
+}
+
+void DivPlatformYM2612::setSoftPCM(bool value) {
+  softPCM=value;
+}
+
+void DivPlatformYM2612::setFlags(const DivConfig& flags) {
+  switch (flags.getInt("clockSel",0)) {
+    case 1:
+      chipClock=COLOR_PAL*12.0/7.0;
+      break;
+    case 2:
+      chipClock=8000000.0;
+      break;
+    case 3:
+      chipClock=COLOR_NTSC*12.0/7.0;
+      break;
+    case 4:
+      chipClock=COLOR_NTSC*9.0/4.0;
+      break;
+    default:
+      chipClock=COLOR_NTSC*15.0/7.0;
+      break;
+  }
+  if (flags.has("chipType")) {
+    chipType=flags.getInt("chipType",1);
+  } else if (flags.has("ladderEffect")) {
+    chipType=flags.getBool("ladderEffect",false)?1:0;
+  } else {
+    chipType=1;
+  }
+  noExtMacros=flags.getBool("noExtMacros",false);
+  sharedExtBlock=flags.getBool("sharedExtBlock",false);
+  fbAllOps=flags.getBool("fbAllOps",false);
+  msw=flags.getBool("msw",false);
+  interruptSimCycles=flags.getInt("interruptSimCycles",0)*(useYMFM==0?4:1);
+  switch (chipType) {
+    case 1: // YM2612
+      OPN2_SetChipType(&fm,ym3438_mode_ym2612);
+      break;
+    case 2: // YMF276
+      OPN2_SetChipType(&fm,ym3438_mode_opn);
+      break;
+    default: // YM3438
+      OPN2_SetChipType(&fm,0);
+      break;
+  }
+  OPN2_SetMSW(&fm,msw?1:0);
+  CHECK_CUSTOM_CLOCK;
+  if (useYMFM==1) {
+    if (fm_ymfm!=NULL) delete fm_ymfm;
+    if (chipType==1) {
+      fm_ymfm=new ymfm::ym2612(iface);
+    } else {
+      fm_ymfm=new ymfm::ym3438(iface);
+    }
+    rate=chipClock/144;
+  } else if (useYMFM==2) {
+    rate=chipClock/144;
+  } else {
+    rate=chipClock/36;
+  }
+  setOscRates(rate);
+
+  notifyPitchTable();
+}
+
+int DivPlatformYM2612::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
+  DivPlatformOPN::init(p,channels,sugRate,flags);
+  dumpWrites=false;
+  chipType=0;
+  skipRegisterWrites=false;
+  flushFirst=false;
+  fm_ymfm=NULL;
+  setFlags(flags);
+
+  for (int i=0; i<128; i++) {
+    dacVolTable[127-i]=128*pow(10.0f,(float)(-i)*0.75f/20.0f);
+  }
+  dacVolTable[0]=0;
+
+  reset();
+  return 10;
+}
+
+void DivPlatformYM2612::quit() {
+  if (fm_ymfm!=NULL) delete fm_ymfm;
+  DivPlatformOPN::quit();
+}
+
+DivPlatformYM2612::~DivPlatformYM2612() {
+}

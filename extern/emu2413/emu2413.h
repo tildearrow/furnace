@@ -72,10 +72,12 @@ typedef struct __OPLL_SLOT {
 /* rate conveter */
 typedef struct __OPLL_RateConv {
   int ch;
-  double timer;
+  uint32_t timer; /* fractional phase of the output in 0.32 fixed point */
+  uint32_t timer_step; /* fractional part of f_ratio in 0.32 fixed point */
   double f_ratio;
   int16_t *sinc_table;
-  int16_t **buf;
+  int16_t **buf; /* ring buffer of LW samples per channel, stored twice so that the latest LW samples are contiguous */
+  int *pos;
 } OPLL_RateConv;
 
 OPLL_RateConv *OPLL_RateConv_new(double f_inp, double f_out, int ch);
@@ -92,11 +94,15 @@ typedef struct __OPLL {
 
   uint32_t adr;
 
-  double inp_step;
-  double out_step;
-  double out_time;
+ /* in units of 1/(clk * rate) sec, so that all steps are integers */
+  uint32_t inp_step;
+  uint32_t out_step;
+  uint32_t out_time;
+  /* inp_recip = ceil(2^inp_shift / inp_step), to get the rate converter phase without division */
+  uint32_t inp_recip;
+  uint32_t inp_shift;
 
-  uint8_t reg[64];
+  uint8_t reg[0x40];
   uint8_t test_flag;
   uint32_t slot_key_status;
   uint8_t rhythm_mode;
@@ -116,7 +122,7 @@ typedef struct __OPLL {
   OPLL_PATCH patch[19 * 2];
 
   uint8_t pan[16];
-  float pan_fine[16][2];
+  int32_t pan_fine[16][2]; /* 4.12 fixed point */
 
   uint32_t mask;
 
@@ -168,11 +174,17 @@ void OPLL_setPan(OPLL *opll, uint32_t ch, uint8_t pan);
  */
 void OPLL_setPanFine(OPLL *opll, uint32_t ch, float pan[2]);
 
+enum OPLL_CHIP_TYPE { OPLL_YM2413 = 0, OPLL_VRC7 = 1, OPLL_YM2420 = 2 };
+
 /**
  * Set chip type. If vrc7 is selected, r#14 is ignored.
+ * If YM2420 is selected, the frequency registers use the YM2420 layout:
+ *   $10-$18 : BLOCK (D7-D5) and F-Number bits 8-4 (D4-D0)
+ *   $20-$28 : SUS (D5), KEY (D4) and F-Number bits 3-0 (D3-D0)
+ * All other registers and the ROM patches are the same as YM2413.
  * This method not change the current ROM patch set.
  * To change ROM patch set, use OPLL_resetPatch.
- * @param type 0:YM2413 1:VRC7
+ * @param type 0:YM2413 1:VRC7 2:YM2420
  */
 void OPLL_setChipType(OPLL *opll, uint8_t type);
 
@@ -197,6 +209,9 @@ void OPLL_copyPatch(OPLL *, int32_t, OPLL_PATCH *);
  * External program should call this function after updating patch parameters.
  */
 void OPLL_forceRefresh(OPLL *);
+
+int OPLL_save_state(OPLL *, uint8_t *out); /* save state to out; out=NULL -> required size */
+void OPLL_load_state(OPLL *, const uint8_t *in, int size);
 
 void OPLL_dumpToPatch(const uint8_t *dump, OPLL_PATCH *patch);
 void OPLL_patchToDump(const OPLL_PATCH *patch, uint8_t *dump);

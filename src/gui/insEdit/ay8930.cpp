@@ -26,13 +26,6 @@ static const char* ayShapeBits[4]={
   NULL
 };
 
-static const char* ayEnvBits[4]={
-  _N("hold"),
-  _N("alternate"),
-  _N("direction"),
-  _N("enable")
-};
-
 void FurnaceGUI::insEditAY8930(DivInstrument* ins) {
   std::vector<FurnaceGUIMacroDesc> macroList;
 

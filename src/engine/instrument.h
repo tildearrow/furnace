@@ -103,6 +103,7 @@ enum DivInstrumentType: unsigned short {
   DIV_INS_UPD1771C=65,
   DIV_INS_SID3=66,
   DIV_INS_KLATTSCH=67,
+  DIV_INS_TIMER=68,
   DIV_INS_MAX,
   DIV_INS_NULL
 };
@@ -421,7 +422,7 @@ struct DivInstrumentSTD {
 
 struct DivInstrumentGB {
   unsigned char envVol, envDir, envLen, soundLen, hwSeqLen;
-  bool softEnv, alwaysInit, doubleWave;
+  bool softEnv, alwaysInit, doubleWave, soundLenInfinite;
   enum HWSeqCommands: unsigned char {
     DIV_GB_HWCMD_ENVELOPE=0,
     DIV_GB_HWCMD_SWEEP,
@@ -446,11 +447,12 @@ struct DivInstrumentGB {
     envVol(15),
     envDir(0),
     envLen(2),
-    soundLen(64),
+    soundLen(255),
     hwSeqLen(0),
     softEnv(false),
     alwaysInit(false),
-    doubleWave(false) {
+    doubleWave(false),
+    soundLenInfinite(true) {
     memset(hwSeq,0,256*sizeof(HWSeqCommandGB));
   }
 };

@@ -1121,6 +1121,12 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
         unsigned char sysID=reader.readC();
         ds.system[i]=systemFromFileFur(sysID);
         ds.systemChans[i]=getChannelCount(ds.system[i]);
+
+        // <261 AY didn't have envelope channel
+        if (ds.version<261 && ds.system[i]==DIV_SYSTEM_AY8910) {
+          ds.systemChans[i]=3;
+        }
+
         logD("- %d: %.2x (%s, %d channels)",i,sysID,getSystemName(ds.system[i]),ds.systemChans[i]);
         if (sysID!=0 && systemToFileFur(ds.system[i])==0) {
           logE("unrecognized system ID %.2x",sysID);
@@ -1206,6 +1212,16 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
       }
 
       ds.initDefaultSystemChans();
+
+      // <261 AY didn't have envelope channel
+      if (ds.version<261) {
+        for (int i=0; i<ds.systemLen; i++) {
+          if (ds.system[i]==DIV_SYSTEM_AY8910) {
+            ds.systemChans[i]=3;
+          }
+        }
+      }
+
       ds.chans=tchans;
 
       // flatten 5-channel SegaPCM and Neo Geo CD
@@ -2420,13 +2436,29 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
       }
     }
 
-    // C64 old cutoff macro logic
-    if (ds.version<253) {
+    // SAA1099 env mode compat
+    if (ds.version<257) {
       for (int i=0; i<ds.systemLen; i++) {
-        if (ds.system[i]==DIV_SYSTEM_C64_8580 ||
-            ds.system[i]==DIV_SYSTEM_C64_6581 ||
-            ds.system[i]==DIV_SYSTEM_C64_PCM) {
-          ds.systemFlags[i].set("filterOld",true);
+        if (ds.system[i]==DIV_SYSTEM_SAA1099 || ds.system[i]==DIV_SYSTEM_SAA1099_NEW) {
+          ds.systemFlags[i].set("envCombine",false);
+        }
+      }
+    }
+
+    // POKEY AUDCTL compat
+    if (ds.version<258) {
+      for (int i=0; i<ds.systemLen; i++) {
+        if (ds.system[i]==DIV_SYSTEM_POKEY) {
+          ds.systemFlags[i].set("audctlCombine",false);
+        }
+      }
+    }
+
+    // SAA1099 env control channel compat
+    if (ds.version<260) {
+      for (int i=0; i<ds.systemLen; i++) {
+        if (ds.system[i]==DIV_SYSTEM_SAA1099 || ds.system[i]==DIV_SYSTEM_SAA1099_NEW) {
+          ds.systemFlags[i].set("envControl3T",false);
         }
       }
     }
@@ -2451,6 +2483,10 @@ bool DivEngine::loadFur(unsigned char* file, size_t len, int variantID) {
       if (convertLegacySampleMode()) {
         addWarning("Furnace no longer supports legacy sample mode. your song has been converted.");
       }
+    }
+    // legacy chip ID conversion
+    if (!upgradeSong()) {
+      addWarning("some chips could not be converted!\nthis happens when conversion would exceed the channel limit or when the chip has an irregular channel count.\nplease fix your song manually.");
     }
     saveLock.unlock();
     BUSY_END;

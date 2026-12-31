@@ -38,7 +38,7 @@ read the \"developer info\" section of README.md for more information.")
 endif()
 
 if (ANDROID)
-  set(USE_RTMIDI_DEFAULT OFF)
+  set(USE_RTMIDI_DEFAULT ON)
   set(WITH_PORTAUDIO_DEFAULT OFF)
   set(USE_BACKWARD_DEFAULT OFF)
   find_library(TERMUX rt)
@@ -387,6 +387,11 @@ if (USE_RTMIDI)
     list(APPEND DEPENDENCIES_LEGACY_LDFLAGS ${RTMIDI_LDFLAGS})
     message(STATUS "Using system-installed RtMidi")
   else()
+    set(RTMIDI_BUILD_TESTING OFF CACHE BOOL "aaaaaa" FORCE)
+    # force disable the JACK API because:
+    # - it doesn't work on a peculiar machine
+    # - soon I'll make my own JACK MIDI backend anyway
+    set(RTMIDI_API_JACK OFF CACHE BOOL "aaaaaa" FORCE)
     add_subdirectory(extern/rtmidi EXCLUDE_FROM_ALL)
     list(APPEND DEPENDENCIES_LIBRARIES rtmidi)
     message(STATUS "Using vendored RtMidi")
@@ -410,6 +415,7 @@ else()
   set(ENABLE_EXTERNAL_LIBS OFF CACHE BOOL "come on" FORCE)
   set(ENABLE_MPEG OFF CACHE BOOL "come on" FORCE)
   set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "come on" FORCE)
+  set(ZLIB_BUILD_TESTING OFF CACHE BOOL "aaaaaa" FORCE)
   add_subdirectory(extern/zlib EXCLUDE_FROM_ALL)
   list(APPEND DEPENDENCIES_INCLUDE_DIRS extern/zlib ${CMAKE_CURRENT_BINARY_DIR}/extern/zlib)
   list(APPEND DEPENDENCIES_LIBRARIES zlibstatic)
@@ -828,6 +834,7 @@ src/engine/fileOpsSample.cpp
 src/engine/filePlayer.cpp
 src/engine/filter.cpp
 src/engine/instrument.cpp
+src/engine/legacyChipUpgrade.cpp
 src/engine/legacySample.cpp
 src/engine/macroInt.cpp
 src/engine/pattern.cpp
@@ -835,6 +842,7 @@ src/engine/pitchTable.cpp
 src/engine/playback.cpp
 src/engine/sample.cpp
 src/engine/song.cpp
+src/engine/sysChange.cpp
 src/engine/sysDef.cpp
 src/engine/wavetable.cpp
 src/engine/waveSynth.cpp
@@ -843,8 +851,7 @@ src/engine/vgmOps.cpp
 src/engine/s98Ops.cpp
 
 src/engine/platform/abstract.cpp
-src/engine/platform/genesis.cpp
-src/engine/platform/genesisext.cpp
+src/engine/platform/opn.cpp
 src/engine/platform/sms.cpp
 src/engine/platform/opll.cpp
 src/engine/platform/gb.cpp
@@ -855,13 +862,10 @@ src/engine/platform/c64.cpp
 src/engine/platform/arcade.cpp
 src/engine/platform/tx81z.cpp
 src/engine/platform/ym2203.cpp
-src/engine/platform/ym2203ext.cpp
 src/engine/platform/ym2608.cpp
-src/engine/platform/ym2608ext.cpp
 src/engine/platform/ym2610.cpp
-src/engine/platform/ym2610ext.cpp
 src/engine/platform/ym2610b.cpp
-src/engine/platform/ym2610bext.cpp
+src/engine/platform/ym2612.cpp
 src/engine/platform/ay.cpp
 src/engine/platform/ay8930.cpp
 src/engine/platform/opl.cpp
@@ -919,6 +923,7 @@ src/engine/platform/sid2.cpp
 src/engine/platform/sid3.cpp
 src/engine/platform/multipcm.cpp
 src/engine/platform/pcmdac.cpp
+src/engine/platform/pwm.cpp
 src/engine/platform/dummy.cpp
 
 src/engine/export/abstract.cpp
@@ -1043,6 +1048,7 @@ src/gui/insEdit/swan.cpp
 src/gui/insEdit/t6w28.cpp
 src/gui/insEdit/ted.cpp
 src/gui/insEdit/tia.cpp
+src/gui/insEdit/timer.cpp
 src/gui/insEdit/vboy.cpp
 src/gui/insEdit/vera.cpp
 src/gui/insEdit/vic.cpp

@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2015 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2024 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004,2010 Dag Lem
  *
@@ -23,12 +23,11 @@
 #ifndef OPAMP_H
 #define OPAMP_H
 
-#include <memory>
 #include <vector>
 
 #include "Spline.h"
 
-#include "sidcxx11.h"
+#include "siddefs-fp.h"
 
 namespace reSIDfp
 {
@@ -50,6 +49,8 @@ namespace reSIDfp
  * for the currents, we get:
  *
  *     n*((Vddt - vx)^2 - (Vddt - vi)^2) + (Vddt - vx)^2 - (Vddt - vo)^2 = 0
+ * 
+ * where n is the ratio between R1 and R2.
  *
  * Our root function f can thus be written as:
  *
@@ -70,29 +71,34 @@ class OpAmp
 {
 private:
     /// Current root position (cached as guess to speed up next iteration)
-    mutable double x;
+    mutable double x = 0.;
 
     const double Vddt;
     const double vmin;
     const double vmax;
 
-    std::unique_ptr<Spline> const opamp;
+    Spline opamp;
 
 public:
     /**
      * Opamp input -> output voltage conversion
      *
      * @param opamp opamp mapping table as pairs of points (in -> out)
-     * @param opamplength length of the opamp array
-     * @param kVddt transistor dt parameter (in volts)
+     * @param Vddt transistor dt parameter (in volts)
+     * @param vmin
+     * @param vmax
      */
-    OpAmp(const std::vector<Spline::Point> &opamp, double Vddt) :
-        x(0.),
-        Vddt(Vddt),
-        vmin(opamp.front().x),
-        vmax(opamp.back().x),
-        opamp(new Spline(opamp)) {}
+    OpAmp(const std::vector<Spline::Point> &opamp_voltages, double new_Vddt,
+            double new_vmin, double new_vmax
+    ) :
+        Vddt(new_Vddt),
+        vmin(new_vmin),
+        vmax(new_vmax),
+        opamp(opamp_voltages) {}
 
+    /**
+     * Reset root position
+     */
     void reset() const
     {
         x = vmin;
@@ -102,8 +108,8 @@ public:
      * Solve the opamp equation for input vi in loading context n
      *
      * @param n the ratio of input/output loading
-     * @param vi input
-     * @return vo
+     * @param vi input voltage
+     * @return vo output voltage
      */
     double solve(double n, double vi) const;
 };

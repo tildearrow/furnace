@@ -35,6 +35,7 @@ bool TriggerAnalog::trigger(unsigned short windowSize, unsigned short readPos, f
   // locate trigger
   bool triggerHigh = false, triggerLow = false, foundTrigger = false;
   triggerIndex = (32768 - windowSize)&0x7fff;
+  if (2 * (int)windowSize > 32768) return false; // wont trigger
   while (1) {
     triggerIndex--;
     float cur = chanBuf[(triggerIndex + windowSize/2 + readPos)&0x7fff];

@@ -1038,8 +1038,11 @@ void FMOPM_Clock(fmopm_t* chip, int clk)
         if ((chip->lfo_sync[1] & 4) && (chip->lfo_sync[0] & 8))
         {
             chip->lfo_inc_lock = chip->lfo_inc[0];
-            chip->lfo_sign_saw = (chip->lfo_shifter[1] >> 8) & 1;
-            chip->lfo_sign_trig = (chip->lfo_shifter[1] >> 7) & 1;
+            if ((chip->lfo_bcnt[0] & 7) == 0)
+            {
+                chip->lfo_sign_saw = (chip->lfo_shifter[1] >> 8) & 1;
+                chip->lfo_sign_trig = (chip->lfo_shifter[1] >> 7) & 1;
+            }
             chip->lfo_cnt1_of_h_lock = chip->lfo_cnt1_of_h;
         }
     }
@@ -1122,11 +1125,12 @@ void FMOPM_Clock(fmopm_t* chip, int clk)
         chip->freq_kc_lfo_of[0] = sum_of;
         chip->freq_kc_lfo_of[2] = chip->freq_kc_lfo_of[1];
         chip->freq_kc_lfo_l_of[0] = sum_l_of;
+        chip->freq_kc_lfo_add_hnz[0] = (lfo_add & 192) != 0;
 
         int sum2 = chip->freq_kc_lfo[1];
         if (!chip->freq_lfo_sign[2] && (chip->freq_kc_lfo_l_of[1] || (chip->freq_kc_lfo[1] & 0xc0) == 0xc0))
             sum2 += 64;
-        int corr_sub = chip->freq_lfo_sign[2] && !chip->freq_kc_lfo_l_of[1];
+        int corr_sub = chip->freq_lfo_sign[2] && !chip->freq_kc_lfo_l_of[1] && chip->freq_kc_lfo_add_hnz[1];
         if (corr_sub)
             sum2 += 0x1fc0;
         chip->freq_kc_corr_sub[0] = corr_sub;
@@ -1216,7 +1220,7 @@ void FMOPM_Clock(fmopm_t* chip, int clk)
 
         int hi = ps7 ? (~lfo_pm_out >> 4) & 7 : (~lfo_pm_out >> 5) & 3;
         int hi2 = (hi >> 2) & 1;
-        int add = (hi & 6) == 6 || (pms >= 6 && (hi & 3) == 3);
+        int add = (pms == 7 && (hi & 6) == 6) || (pms >= 6 && (hi & 3) == 3);
 
         int pm_sum = hi + hi2 + add;
         int lfo_add2 = ps7 ? pm_sum & 15 : ((pm_sum & 7) << 1) | ((~lfo_pm_out >> 4) & 1);
@@ -1232,6 +1236,7 @@ void FMOPM_Clock(fmopm_t* chip, int clk)
         chip->freq_kc_lfo_of2[1] = chip->freq_kc_lfo_of2[0];
         chip->freq_kc_lfo_l_of[1] = chip->freq_kc_lfo_l_of[0];
         chip->freq_kc_corr_sub[1] = chip->freq_kc_corr_sub[0];
+        chip->freq_kc_lfo_add_hnz[1] = chip->freq_kc_lfo_add_hnz[0];
 
 
         int clipped = chip->freq_kc_lfo[4];

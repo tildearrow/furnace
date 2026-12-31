@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2022 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2024 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  * Copyright 2004,2010 Dag Lem
  *
@@ -23,13 +23,13 @@
 #include "FilterModelConfig.h"
 
 #include <vector>
+#include <cstdint>
 
 namespace reSIDfp
 {
 
 FilterModelConfig::FilterModelConfig(
     double vvr,
-    double vdv,
     double c,
     double vdd,
     double vth,
@@ -37,28 +37,34 @@ FilterModelConfig::FilterModelConfig(
     const Spline::Point *opamp_voltage,
     int opamp_size
 ) :
-    voice_voltage_range(vvr),
-    voice_DC_voltage(vdv),
     C(c),
     Vdd(vdd),
     Vth(vth),
-    Ut(26.0e-3),
-    uCox(ucox),
     Vddt(Vdd - Vth),
+    uCox(ucox),
     vmin(opamp_voltage[0].x),
     vmax(std::max(Vddt, opamp_voltage[0].y)),
     denorm(vmax - vmin),
     norm(1.0 / denorm),
-    N16(norm * ((1 << 16) - 1)),
-    currFactorCoeff(denorm * (uCox / 2. * 1.0e-6 / C))
+    N16(norm * UINT16_MAX),
+    voice_voltage_range(vvr),
+    mixer(new uint16_t[mixer_offset<8>::value]),
+    summer(new uint16_t[summer_offset<5>::value]),
+    volume(new uint16_t[16 * (1 << 16)]),
+    resonance(new uint16_t[16 * (1 << 16)])
 {
+    calcCurrFactorCoeff();
+
     // Convert op-amp voltage transfer to 16 bit values.
 
     std::vector<Spline::Point> scaled_voltage(opamp_size);
 
     for (int i = 0; i < opamp_size; i++)
     {
-        scaled_voltage[i].x = N16 * (opamp_voltage[i].x - opamp_voltage[i].y + denorm) / 2.;
+        scaled_voltage[i].x = N16 * (opamp_voltage[i].x - opamp_voltage[i].y) / 2.;
+        // We add 32768 to get a positive number in the range [0-65535]
+        scaled_voltage[i].x += static_cast<double>(1u << 15);
+
         scaled_voltage[i].y = N16 * (opamp_voltage[i].x - vmin);
     }
 
@@ -69,11 +75,22 @@ FilterModelConfig::FilterModelConfig(
     for (int x = 0; x < (1 << 16); x++)
     {
         const Spline::Point out = s.evaluate(x);
-        // If Vmax > max opamp_voltage the first elements may be negative
-        double tmp = out.x > 0. ? out.x : 0.;
-        assert(tmp < 65535.5);
-        opamp_rev[x] = static_cast<unsigned short>(tmp + 0.5);
+        // When interpolating outside range the first elements may be negative
+        opamp_rev[x] = out.x > 0. ? to_uint16(out.x) : 0;
     }
+}
+
+FilterModelConfig::~FilterModelConfig()
+{
+    delete [] mixer;
+    delete [] summer;
+    delete [] volume;
+    delete [] resonance;
+}
+
+void FilterModelConfig::calcCurrFactorCoeff()
+{
+    currFactorCoeff = denorm * (uCox / 2. * 1.0e-6 / C);
 }
 
 } // namespace reSIDfp
