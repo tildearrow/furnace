@@ -100,6 +100,8 @@ class DivPlatformSNES: public DivDispatch {
   DivPitchTable wavePitchTable[16];
   DivMemoryComposition memCompo;
 
+  int maxSample;
+
   // we keep a copy of the sample load index in case the user pulls a silly and tries to change the upper byte while we're loading.
   unsigned short sampleLoadAddr;
   unsigned short sampleLoadIndex;

@@ -115,13 +115,16 @@ void DivPlatformSNES::tick(bool sysTick) {
       logD("SNES: loading sample %d to $%.4x... (%d/%d)",sampleLoadIndexEffective,sampleLoadAddr,sampleLoadPos,sampleLoadLen);
 
       for (; sampleLoadPos<sampleLoadLen && (--bytesToLoad); sampleLoadPos++) {
-        if (sampleLoadPos>=s->samples) {
-          // end of sample marker
-          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=0xff;
-        } else {
-          signed char val=s->data8[sampleLoadPos];
-          CLAMP_VAR(val,-127,126);
-          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=(val>0)?(val|0x80):(0-val);
+        sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=s->dataBRR[sampleLoadPos];
+
+        // inject loop if needed
+        if (sampleLoadPos==sampleLoadLen-9) {
+          if (s->loop) {
+            sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]|=3;
+          } else {
+            sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]&=~3;
+            sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]|=1;
+          }
         }
 
         if (sampleLoadPos==0xffff) {
@@ -649,8 +652,7 @@ int DivPlatformSNES::dispatch(DivCommand c) {
         if (sampleLoadIndex<parent->song.sampleLen) {
           DivSample* s=parent->getSample(sampleLoadIndex);
 
-          // +32 for end of sample marker
-          sampleLoadLen=MIN(65535,s->samples+32);
+          sampleLoadLen=MIN(65535,s->lengthBRR+((s->loop && s->depth!=DIV_SAMPLE_DEPTH_BRR)?9:0));
           sampleLoadPos=0;
           sampleOff[sampleLoadIndex]=sampleLoadAddr;
           sampleLoadIndexEffective=sampleLoadIndex;
@@ -928,7 +930,11 @@ void DivPlatformSNES::reset() {
   memcpy(sampleMem,copyOfSampleMem,65536);
   memcpy(sampleOff,sampleOffOrig,32768*sizeof(unsigned int));
 
-  sampleLoadAddr=0;
+  // compute a clean address for sample loading
+  // skip past sample table and wavetable buffer
+  sampleLoadAddr=sampleTableBase+8*4+8*9*16;
+  sampleLoadAddr+=(maxSample+1)*4;
+
   sampleLoadLen=0;
   sampleLoadPos=0;
   sampleLoadIndex=0; // idle
@@ -1097,7 +1103,7 @@ void DivPlatformSNES::renderSamples(int sysID) {
   size_t sampleTablePos=memPos;
   
   // allocate sample table
-  int maxSample=0;
+  maxSample=0;
   for (int i=0; i<parent->song.sampleLen; i++) {
     DivSample* s=parent->song.sample[i];
     if (!s->renderOn[0][sysID]) {
@@ -1212,6 +1218,7 @@ int DivPlatformSNES::init(DivEngine* p, int channels, int sugRate, const DivConf
   dumpWrites=false;
   skipRegisterWrites=false;
   sampleMemLen=0;
+  maxSample=0;
   chipClock=1024000;
   rate=chipClock/32;
   for (int i=0; i<8; i++) {
