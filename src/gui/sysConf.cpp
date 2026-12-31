@@ -1708,6 +1708,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     case DIV_SYSTEM_RF5C68: {
       int clockSel=flags.getInt("clockSel",0);
       int chipType=flags.getInt("chipType",0);
+      int sampleLoadSpeed=flags.getInt("sampleLoadSpeed",1024);
 
       ImGui::Text(_("Clock rate:"));
       ImGui::Indent();
@@ -1736,10 +1737,18 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
+      ImGui::Text(_("Sample load speed (bytes/tick):"));
+      if (CWSliderInt("##LoadSpeed",&sampleLoadSpeed,1,8192)) {
+        if (sampleLoadSpeed<1) sampleLoadSpeed=1;
+        if (sampleLoadSpeed>8192) sampleLoadSpeed=8192;
+        altered=true;
+      } rightClickable
+
       if (altered) {
         e->lockSave([&]() {
           flags.set("clockSel",clockSel);
           flags.set("chipType",chipType);
+          flags.set("sampleLoadSpeed",sampleLoadSpeed);
         });
       }
       break;

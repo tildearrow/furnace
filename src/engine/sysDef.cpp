@@ -1654,7 +1654,13 @@ void DivEngine::registerSystems() {
     _("Ricoh RF5C68"), NULL, 0x95, 0, 8, 8, 8,
     false, true, 0x151, false, 1U<<DIV_SAMPLE_DEPTH_8BIT, 0, 0, DIV_SYSTEM_NULL,
     _("this is like SNES' sound chip but without interpolation and the rest of nice bits."),
-    DivChanDefFunc(simpleChanDef<DIV_CH_PCM,DIV_INS_RF5C68,DIV_INS_AMIGA>)
+    DivChanDefFunc(simpleChanDef<DIV_CH_PCM,DIV_INS_RF5C68,DIV_INS_AMIGA>),
+    {
+      {0x18, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (low byte)"), effectVal, constVal<0>}},
+      {0x19, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (high byte)"), effectVal, constVal<1>}},
+      {0x1a, {DIV_CMD_RAM_LOAD, _("Sample load: load sample"), effectVal, constVal<0>}},
+      {0x1b, {DIV_CMD_RAM_LOAD, _("Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+    }
   );
 
   sysDefs[DIV_SYSTEM_SWAN]=new DivSysDef(

@@ -352,6 +352,9 @@ enum DivDispatchCmds {
 
   DIV_CMD_TEST_REG, // (register, value)
 
+  DIV_CMD_RAM_LOAD_ADDR, // (offset, byte)
+  DIV_CMD_RAM_LOAD, // (sample, byte)
+
   DIV_CMD_MAX
 };
 
