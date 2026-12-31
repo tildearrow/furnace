@@ -2694,11 +2694,11 @@ void FurnaceGUI::updateKeyHitPre() {
         }
       }
     } else if (settings.channelFeedbackStyle==4 && e->isRunning()) {
-      float amount=powf(chanOscVol[i],settings.channelFeedbackGamma);
+      double amount=powf(chanOscVol[i],settings.channelFeedbackGamma);
       if (e->getChannelFlags(i)&DIV_CHFLAG_AUXILIARY) amount=0;
       if (isnan(amount)) amount=0; // how is it nan tho??
       if (e->getChanState(i)->keyOff) amount=0.0f;
-      keyHit[i]=amount*0.2f;
+      keyHit[i]=amount*0.2;
       if (!muted && e->getChanState(i)->keyOn) {
         int note=e->getChanState(i)->note;
         if (note>=0 && note<180) {
