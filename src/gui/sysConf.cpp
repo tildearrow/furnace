@@ -36,7 +36,9 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     case DIV_SYSTEM_YM2612_EXT: 
     case DIV_SYSTEM_YM2612_DUALPCM:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT:
-    case DIV_SYSTEM_YM2612_CSM: {
+    case DIV_SYSTEM_YM2612_CSM:
+    case DIV_SYSTEM_YM2612_NEW:
+    case DIV_SYSTEM_YM2612_EXT_NEW: {
       int clockSel=flags.getInt("clockSel",0);
       int chipType=1;
       if (flags.has("chipType")) {
@@ -90,7 +92,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
-      if (type==DIV_SYSTEM_YM2612_EXT || type==DIV_SYSTEM_YM2612_DUALPCM_EXT || type==DIV_SYSTEM_YM2612_CSM) {
+      if (type==DIV_SYSTEM_YM2612_EXT || type==DIV_SYSTEM_YM2612_DUALPCM_EXT || type==DIV_SYSTEM_YM2612_CSM || type==DIV_SYSTEM_YM2612_EXT_NEW) {
         if (ImGui::Checkbox(_("Disable ExtCh FM macros (compatibility)"),&noExtMacros)) {
           altered=true;
         }
@@ -831,8 +833,12 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     case DIV_SYSTEM_YM2610_CSM:
     case DIV_SYSTEM_YM2610_FULL:
     case DIV_SYSTEM_YM2610_FULL_EXT:
+    case DIV_SYSTEM_YM2610_NEW:
+    case DIV_SYSTEM_YM2610_EXT_NEW:
     case DIV_SYSTEM_YM2610B:
     case DIV_SYSTEM_YM2610B_EXT:
+    case DIV_SYSTEM_YM2610B_NEW:
+    case DIV_SYSTEM_YM2610B_EXT_NEW:
     case DIV_SYSTEM_YM2610B_CSM: {
       int clockSel=flags.getInt("clockSel",0);
       bool noExtMacros=flags.getBool("noExtMacros",false);
@@ -852,7 +858,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
-      if (type==DIV_SYSTEM_YM2610_FULL_EXT || type==DIV_SYSTEM_YM2610B_EXT || type==DIV_SYSTEM_YM2610_CSM || type==DIV_SYSTEM_YM2610B_CSM) {
+      if (type==DIV_SYSTEM_YM2610_FULL_EXT || type==DIV_SYSTEM_YM2610B_EXT || type==DIV_SYSTEM_YM2610_CSM || type==DIV_SYSTEM_YM2610B_CSM || type==DIV_SYSTEM_YM2610_EXT_NEW || type==DIV_SYSTEM_YM2610B_EXT_NEW) {
         if (ImGui::Checkbox(_("Disable ExtCh FM macros (compatibility)"),&noExtMacros)) {
           altered=true;
         }
@@ -1028,8 +1034,12 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       break;
     }
-    case DIV_SYSTEM_SAA1099: {
+    case DIV_SYSTEM_SAA1099:
+    case DIV_SYSTEM_SAA1099_NEW: {
       int clockSel=flags.getInt("clockSel",0);
+      int timerRate=flags.getInt("timerRate",15625);
+      bool envCombine=flags.getInt("envCombine",true);
+      bool envControl3T=flags.getInt("envControl3T",true);
 
       ImGui::Text(_("Clock rate:"));
       ImGui::Indent();
@@ -1047,9 +1057,50 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
+      if (type==DIV_SYSTEM_SAA1099_NEW) {
+        if (ImGui::InputInt(_("Software timer resolution##TimerRate"),&timerRate,10,1000)) {
+          if (timerRate<10) timerRate=10;
+          if (timerRate>125000) timerRate=125000;
+          altered=true;
+        }
+        ImGui::SetItemTooltip(_("15625Hz = PAL HBlank"));
+        ImGui::TextUnformatted(_("Maximum timer waveform frequencies:"));
+        ImGui::Text(_("- saw: %dHz (high-res)/%dHz (low-res)"),timerRate/16,timerRate/8);
+        ImGui::Text(_("- triangle: %dHz (high-res)/%dHz (low-res)"),timerRate/32,timerRate/16);
+      }
+
+      ImGui::Text(_("Envelope mode is determined by:"));
+      ImGui::Indent();
+      if (ImGui::RadioButton(_("Combining/OR'ing env mode macros/effects"),envCombine)) {
+        envCombine=true;
+        altered=true;
+      }
+      if (ImGui::RadioButton(_("Last channel in a group with an env mode macro or effect"),!envCombine)) {
+        envCombine=false;
+        altered=true;
+      }
+      ImGui::Unindent();
+
+      ImGui::Text(_("Which channels may change envelope mode?"));
+      ImGui::Indent();
+      if (ImGui::RadioButton(_("Channel 3/6 and timers"),envControl3T)) {
+        envControl3T=true;
+        altered=true;
+      }
+      if (ImGui::RadioButton(_("Any channel"),!envControl3T)) {
+        envControl3T=false;
+        altered=true;
+      }
+      ImGui::Unindent();
+
       if (altered) {
         e->lockSave([&]() {
           flags.set("clockSel",clockSel);
+          if (type==DIV_SYSTEM_SAA1099_NEW) {
+            flags.set("timerRate",timerRate);
+          }
+          flags.set("envCombine",envCombine);
+          flags.set("envControl3T",envControl3T);
         });
       }
       break;
@@ -1219,6 +1270,34 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
           flags.set("clockSel",clockSel);
           flags.set("speakerType",speakerType);
           flags.set("resetPhase",resetPhase);
+        });
+      }
+      break;
+    }
+    case DIV_SYSTEM_POKEY: {
+      bool sysPal=flags.getInt("clockSel",0);
+      bool audctlCombine=flags.getBool("audctlCombine",true);
+
+      if (ImGui::Checkbox(_("PAL"),&sysPal)) {
+        altered=true;
+      }
+
+      ImGui::Text(_("AUDCTL is set by:"));
+      ImGui::Indent();
+      if (ImGui::RadioButton(_("Combining all channels' AUDCTL macro/effect values"),audctlCombine)) {
+        audctlCombine=true;
+        altered=true;
+      }
+      if (ImGui::RadioButton(_("Last channel which sets it"),!audctlCombine)) {
+        audctlCombine=false;
+        altered=true;
+      }
+      ImGui::Unindent();
+
+      if (altered) {
+        e->lockSave([&]() {
+          flags.set("clockSel",(int)sysPal);
+          flags.set("audctlCombine",audctlCombine);
         });
       }
       break;
@@ -1425,6 +1504,8 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     }
     case DIV_SYSTEM_YM2203:
     case DIV_SYSTEM_YM2203_EXT:
+    case DIV_SYSTEM_YM2203_NEW:
+    case DIV_SYSTEM_YM2203_EXT_NEW:
     case DIV_SYSTEM_YM2203_CSM: {
       int clockSel=flags.getInt("clockSel",0);
       int prescale=flags.getInt("prescale",0);
@@ -1489,7 +1570,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
         altered=true;
       } rightClickable
 
-      if (type==DIV_SYSTEM_YM2203_EXT || type==DIV_SYSTEM_YM2203_CSM) {
+      if (type==DIV_SYSTEM_YM2203_EXT || type==DIV_SYSTEM_YM2203_CSM || type==DIV_SYSTEM_YM2203_EXT_NEW) {
         if (ImGui::Checkbox(_("Disable ExtCh FM macros (compatibility)"),&noExtMacros)) {
           altered=true;
         }
@@ -1516,6 +1597,8 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     }
     case DIV_SYSTEM_YM2608:
     case DIV_SYSTEM_YM2608_EXT:
+    case DIV_SYSTEM_YM2608_NEW:
+    case DIV_SYSTEM_YM2608_EXT_NEW:
     case DIV_SYSTEM_YM2608_CSM: {
       int clockSel=flags.getInt("clockSel",0);
       int prescale=flags.getInt("prescale",0);
@@ -1595,7 +1678,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
-      if (type==DIV_SYSTEM_YM2608_EXT || type==DIV_SYSTEM_YM2608_CSM) {
+      if (type==DIV_SYSTEM_YM2608_EXT || type==DIV_SYSTEM_YM2608_CSM || type==DIV_SYSTEM_YM2608_EXT_NEW) {
         if (ImGui::Checkbox(_("Disable ExtCh FM macros (compatibility)"),&noExtMacros)) {
           altered=true;
         }
@@ -1625,6 +1708,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
     case DIV_SYSTEM_RF5C68: {
       int clockSel=flags.getInt("clockSel",0);
       int chipType=flags.getInt("chipType",0);
+      int sampleLoadSpeed=flags.getInt("sampleLoadSpeed",1024);
 
       ImGui::Text(_("Clock rate:"));
       ImGui::Indent();
@@ -1653,10 +1737,18 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }
       ImGui::Unindent();
 
+      ImGui::Text(_("Sample load speed (bytes/tick):"));
+      if (CWSliderInt("##LoadSpeed",&sampleLoadSpeed,1,8192)) {
+        if (sampleLoadSpeed<1) sampleLoadSpeed=1;
+        if (sampleLoadSpeed>8192) sampleLoadSpeed=8192;
+        altered=true;
+      } rightClickable
+
       if (altered) {
         e->lockSave([&]() {
           flags.set("clockSel",clockSel);
           flags.set("chipType",chipType);
+          flags.set("sampleLoadSpeed",sampleLoadSpeed);
         });
       }
       break;
@@ -2148,6 +2240,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
 
       bool interpolationOff=flags.getBool("interpolationOff",false);
       bool antiClick=flags.getBool("antiClick",true);
+      int sampleLoadSpeed=flags.getInt("sampleLoadSpeed",256);
 
       ImGui::Text(_("Volume scale:"));
       if (CWSliderInt(_("Left##VolScaleL"),&vsL,0,127)) {
@@ -2272,6 +2365,13 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
         altered=true;
       }
 
+      ImGui::Text(_("Sample load speed (bytes/tick):"));
+      if (CWSliderInt("##LoadSpeed",&sampleLoadSpeed,1,8192)) {
+        if (sampleLoadSpeed<1) sampleLoadSpeed=1;
+        if (sampleLoadSpeed>8192) sampleLoadSpeed=8192;
+        altered=true;
+      } rightClickable
+
       if (altered) {
         e->lockSave([&]() {
           flags.set("volScaleL",127-vsL);
@@ -2292,6 +2392,7 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
           flags.set("echoMask",echoMask);
           flags.set("interpolationOff",interpolationOff);
           flags.set("antiClick",antiClick);
+          flags.set("sampleLoadSpeed",sampleLoadSpeed);
         });
       }
 
@@ -3005,6 +3106,55 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
       }*/
       break;
     }
+    case DIV_SYSTEM_PWM: {
+      int outMax=flags.getInt("outMax",255);
+
+      double customClock=flags.getInt("customClock",0);
+      bool usingCustomClock=customClock>=MIN_CUSTOM_CLOCK;
+
+      if (!usingCustomClock) customClock=COLOR_NTSC*45.0/7.0;
+
+      int minSafe=round(customClock/150000);
+      int maxSafe=round(customClock/20000);
+
+      ImGui::Text(_("Output resolution:"));
+      pushWarningColor(outMax<minSafe || outMax>maxSafe);
+      if (ImGui::InputInt("##OutMax",&outMax,1,16)) {
+        if (outMax<1) outMax=1;
+        if (outMax>4095) outMax=4095;
+        altered=true;
+      } rightClickable
+
+      double mixRate=customClock/(double)(outMax+1);
+
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip(_(
+          "mixing rate: %.1fHz\n"
+          "\n"
+          "common resolutions:\n"
+          "- 255: 8-bit\n"
+          "- 511: 9-bit\n"
+          "- 1023: 10-bit\n"
+          "\n"
+          "%d is safe minimum.\n"
+          "going lower may introduce excessive CPU load.\n\n"
+          "%d is safe maximum.\n"
+          "any higher and it'll pierce your ears."),
+          mixRate,minSafe,maxSafe
+        );
+      }
+
+      ImGui::Text("mixing rate: %.1fHz",mixRate);
+
+      popWarningColor();
+
+      if (altered) {
+        e->lockSave([&]() {
+          flags.set("outMax",outMax);
+        });
+      }
+      break;
+    }
     case DIV_SYSTEM_BUBSYS_WSG:
     case DIV_SYSTEM_PET:
     case DIV_SYSTEM_GA20:
@@ -3088,15 +3238,15 @@ bool FurnaceGUI::drawSysConf(int chan, int sysPos, DivSystem type, DivConfig& fl
             } else {
               showError(e->getLastError());
             }
-          }
-        } else {
-          systemChans=sysDef->channels;
-          altered=true;
-
-          if (type==DIV_SYSTEM_N163) {
-            e->lockSave([&]() {
-              flags.set("channels",systemChans-1);
-            });
+          } else {
+            systemChans=sysDef->channels;
+            altered=true;
+  
+            if (type==DIV_SYSTEM_N163) {
+              e->lockSave([&]() {
+                flags.set("channels",systemChans-1);
+              });
+            }
           }
         }
       }

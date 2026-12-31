@@ -218,6 +218,8 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
     case DIV_SYSTEM_YM2612_DUALPCM:
     case DIV_SYSTEM_YM2612_DUALPCM_EXT:
     case DIV_SYSTEM_YM2612_CSM:
+    case DIV_SYSTEM_YM2612_NEW:
+    case DIV_SYSTEM_YM2612_EXT_NEW:
       switch (write.addr>>8) {
         case 0: // port 0
           w->writeC(2|baseAddr1);
@@ -300,6 +302,10 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
     case DIV_SYSTEM_YM2610B_EXT:
     case DIV_SYSTEM_YM2610_CSM:
     case DIV_SYSTEM_YM2610B_CSM:
+    case DIV_SYSTEM_YM2610_NEW:
+    case DIV_SYSTEM_YM2610_EXT_NEW:
+    case DIV_SYSTEM_YM2610B_NEW:
+    case DIV_SYSTEM_YM2610B_EXT_NEW:
       switch (write.addr>>8) {
         case 0: // port 0
           w->writeC(8|baseAddr1);
@@ -316,6 +322,8 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
     case DIV_SYSTEM_YM2203:
     case DIV_SYSTEM_YM2203_EXT:
     case DIV_SYSTEM_YM2203_CSM:
+    case DIV_SYSTEM_YM2203_NEW:
+    case DIV_SYSTEM_YM2203_EXT_NEW:
       w->writeC(5|baseAddr1);
       w->writeC(write.addr&0xff);
       w->writeC(write.val);
@@ -323,6 +331,8 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
     case DIV_SYSTEM_YM2608:
     case DIV_SYSTEM_YM2608_EXT:
     case DIV_SYSTEM_YM2608_CSM:
+    case DIV_SYSTEM_YM2608_NEW:
+    case DIV_SYSTEM_YM2608_EXT_NEW:
       switch (write.addr>>8) {
         case 0: // port 0
           w->writeC(6|baseAddr1);
@@ -499,6 +509,11 @@ void DivEngine::performVGMWrite(SafeWriter* w, DivSystem sys, DivRegWrite& write
       w->writeC(rf5c68Addr);
       w->writeC(write.addr&0xff);
       w->writeC(write.val);
+      break;
+    case DIV_SYSTEM_PWM:
+      w->writeC(0xb2);
+      w->writeC(baseAddr2|((write.addr&7)<<4)|((write.val&0xfff)>>8));
+      w->writeC(write.val&0xff);
       break;
     case DIV_SYSTEM_MSM6258:
       w->writeC(0xb7);
@@ -704,6 +719,7 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
   bool writePCESamples=false;
   bool writeVOXSamples=false;
   bool writeLynxSamples=false;
+  int writePWMSamples=-1;
   DivDispatch* writeADPCM_OPNA[2]={NULL,NULL};
   DivDispatch* writeADPCM_OPNB[2]={NULL,NULL};
   DivDispatch* writeADPCM_Y8950[2]={NULL,NULL};
@@ -853,6 +869,10 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
       case DIV_SYSTEM_YM2610B_EXT:
       case DIV_SYSTEM_YM2610_CSM:
       case DIV_SYSTEM_YM2610B_CSM:
+      case DIV_SYSTEM_YM2610_NEW:
+      case DIV_SYSTEM_YM2610_EXT_NEW:
+      case DIV_SYSTEM_YM2610B_NEW:
+      case DIV_SYSTEM_YM2610B_EXT_NEW:
         if (!hasOPNB) {
           hasOPNB=disCont[i].dispatch->chipClock;
           CHIP_VOL(8,1.0);
@@ -868,7 +888,16 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
           hasOPNB|=0x40000000;
           howManyChips++;
         }
-        if (((song.system[i]==DIV_SYSTEM_YM2610B) || (song.system[i]==DIV_SYSTEM_YM2610B_EXT) || (song.system[i]==DIV_SYSTEM_YM2610B_CSM)) && (!(hasOPNB&0x80000000))) { // YM2610B flag
+        if (
+          (
+            (song.system[i]==DIV_SYSTEM_YM2610B) ||
+            (song.system[i]==DIV_SYSTEM_YM2610B_EXT) ||
+            (song.system[i]==DIV_SYSTEM_YM2610B_CSM) ||
+            (song.system[i]==DIV_SYSTEM_YM2610B_NEW) ||
+            (song.system[i]==DIV_SYSTEM_YM2610B_EXT_NEW)
+          ) &&
+          (!(hasOPNB&0x80000000))
+        ) { // YM2610B flag
           hasOPNB|=0x80000000;
         }
         break;
@@ -936,6 +965,8 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
       case DIV_SYSTEM_YM2612_DUALPCM:
       case DIV_SYSTEM_YM2612_DUALPCM_EXT:
       case DIV_SYSTEM_YM2612_CSM:
+      case DIV_SYSTEM_YM2612_NEW:
+      case DIV_SYSTEM_YM2612_EXT_NEW:
         if (!hasOPN2) {
           hasOPN2=disCont[i].dispatch->chipClock;
           CHIP_VOL(2,1.6);
@@ -966,6 +997,8 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
       case DIV_SYSTEM_YM2203:
       case DIV_SYSTEM_YM2203_EXT:
       case DIV_SYSTEM_YM2203_CSM:
+      case DIV_SYSTEM_YM2203_NEW:
+      case DIV_SYSTEM_YM2203_EXT_NEW:
         if (!hasOPN) {
           hasOPN=disCont[i].dispatch->chipClock;
           willExport[i]=true;
@@ -983,6 +1016,8 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
       case DIV_SYSTEM_YM2608:
       case DIV_SYSTEM_YM2608_EXT:
       case DIV_SYSTEM_YM2608_CSM:
+      case DIV_SYSTEM_YM2608_NEW:
+      case DIV_SYSTEM_YM2608_EXT_NEW:
         if (!hasOPNA) {
           hasOPNA=disCont[i].dispatch->chipClock;
           CHIP_VOL(7,1.0);
@@ -1226,6 +1261,22 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
           CHIP_VOL(5,1.1);
           willExport[i]=true;
           writeRF5C68[0]=disCont[i].dispatch;
+        }
+        break;
+      case DIV_SYSTEM_PWM:
+        if (!hasPWM) {
+          hasPWM=disCont[i].dispatch->chipClock;
+          // TODO: check this!
+          CHIP_VOL(17,0.72);
+          willExport[i]=true;
+          writePWMSamples=i;
+        } else if (!(hasPWM&0x40000000)) {
+          isSecond[i]=true;
+          CHIP_VOL_SECOND(17,0.72);
+          willExport[i]=true;
+          hasPWM|=0x40000000;
+          howManyChips++;
+          logW("two PWM chips! we currently only support data for a single chip...");
         }
         break;
       case DIV_SYSTEM_MSM6258:
@@ -1618,6 +1669,18 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
     }
   }
 
+  if (writePWMSamples>=0 && !directStream) for (int i=0; i<song.sampleLen; i++) {
+    int mult=song.systemFlags[writePWMSamples].getInt("outMax",255);
+    DivSample* sample=song.sample[i];
+    w->writeC(0x67);
+    w->writeC(0x66);
+    w->writeC(3);
+    w->writeI(sample->samples*2);
+    for (unsigned int j=0; j<sample->samples; j++) {
+      w->writeS(((unsigned short)(sample->data16[j]^0x8000)*mult)>>16);
+    }
+  }
+
   for (int i=0; i<2; i++) {
     // SegaPCM
     if (writeSegaPCM[i]!=NULL && writeSegaPCM[i]->getSampleMemUsage(0)>0) {
@@ -1878,6 +1941,8 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
         case DIV_SYSTEM_YM2612_DUALPCM:
         case DIV_SYSTEM_YM2612_DUALPCM_EXT:
         case DIV_SYSTEM_YM2612_CSM:
+        case DIV_SYSTEM_YM2612_NEW:
+        case DIV_SYSTEM_YM2612_EXT_NEW:
           w->writeC(0x90);
           w->writeC(streamID);
           w->writeC(0x02);
@@ -1934,6 +1999,7 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
           }
           break;
         case DIV_SYSTEM_SWAN:
+          logW("WE ARE WRITING 90 AT %x",w->tell());
           w->writeC(0x90);
           w->writeC(streamID);
           w->writeC(isSecond[i]?0xa1:0x21);
@@ -1982,6 +2048,30 @@ SafeWriter* DivEngine::saveVGM(bool* sysToExport, bool loop, int version, bool p
             w->writeC(0x92);
             w->writeC(streamID);
             w->writeI(16000); // default
+            streamID++;
+          }
+          break;
+        case DIV_SYSTEM_PWM:
+          for (int j=0; j<song.systemChans[i]; j++) {
+            w->writeC(0x90);
+            w->writeC(streamID);
+            w->writeC(isSecond[i]?0x91:0x11);
+            w->writeC(0); // port
+            if (song.systemChans[i]==1) {
+              w->writeC(0x04); // DAC
+            } else {
+              w->writeC(0x02+(j&1)); // left/right DAC
+            }
+
+            w->writeC(0x91);
+            w->writeC(streamID);
+            w->writeC(3);
+            w->writeC(1);
+            w->writeC(0);
+
+            w->writeC(0x92);
+            w->writeC(streamID);
+            w->writeI(8000); // default
             streamID++;
           }
           break;

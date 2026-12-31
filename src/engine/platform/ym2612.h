@@ -1,0 +1,93 @@
+/**
+ * Furnace Tracker - multi-system chiptune tracker
+ * Copyright (C) 2021-2026 tildearrow and contributors
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+#ifndef _GENESIS_H
+#define _GENESIS_H
+
+#include "fmshared_OPN.h"
+#include "sound/ymfm/ymfm_opn.h"
+extern "C" {
+#include "../../../extern/YMF276-LLE/fmopn2.h"
+}
+
+class DivPlatformYM2612: public DivPlatformOPN {
+  protected:
+    ym3438_t fm;
+    fmopn2_t fm_276;
+
+    ymfm::ym2612* fm_ymfm;
+    ymfm::ym2612::output_data out_ymfm;
+    DivOPNInterface iface;
+
+    int softPCMTimer;
+
+    bool softPCM, canWriteDAC, msw;
+    unsigned char useYMFM;
+    unsigned char chipType;
+    short dacWrite;
+
+    int lleCycle;
+    int llePrevCycle;
+    int lleOscData[6];
+    int dacShifter, o_lro, o_bco;
+
+    unsigned char dacVolTable[128];
+  
+    friend void putDispatchChip(void*,int);
+    friend void putDispatchChan(void*,int,int);
+
+    inline void processDAC(int iRate);
+    inline void acquire276OscSub(int h);
+    void acquire_nuked(short** buf, size_t len);
+    void acquire_nuked276(short** buf, size_t len);
+    void acquire_ymfm(short** buf, size_t len);
+  
+    friend void putDispatchChip(void*,int);
+    friend void putDispatchChan(void*,int,int);
+  public:
+    void acquire(short** buf, size_t len);
+    void fillStream(std::vector<DivDelayedWrite>& stream, int sRate, size_t len);
+    DivSamplePos getSamplePos(int ch);
+    void reset();
+    int getOutputCount();
+    void setYMFM(unsigned char use);
+    float getPostAmp();
+    void setFlags(const DivConfig& flags);
+    void setSoftPCM(bool value);
+    int getPortaFloor(int ch);
+    int init(DivEngine* parent, int channels, int sugRate, const DivConfig& flags);
+    void quit();
+    DivPlatformYM2612(const std::initializer_list<OPNChannelDef>& chDef={
+      {OPN_CH_FM,     0},
+      {OPN_CH_FM,     1},
+      {OPN_CH_FM,     2},
+      {OPN_CH_FM,     3},
+      {OPN_CH_FM,     4},
+      {OPN_CH_FM_DAC, 5},
+      {OPN_CH_FM_DAC, 6},
+      {OPN_CH_CSM,    7}
+    }):
+      DivPlatformOPN(
+        DivPlatformOPN::OPN_YM2612,
+        chDef,
+        9437184.0, 72, 32
+      ) {}
+    ~DivPlatformYM2612();
+};
+#endif

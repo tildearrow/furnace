@@ -92,6 +92,36 @@ void DivPlatformRF5C68::acquire(short** buf, size_t len) {
 }
 
 void DivPlatformRF5C68::tick(bool sysTick) {
+  // perform sample loading if necessary
+  if (sysTick) {
+    if (sampleLoadLen>0 && sampleLoadIndexEffective<parent->song.sampleLen) {
+      DivSample* s=parent->getSample(sampleLoadIndexEffective);
+      unsigned int bytesToLoad=sampleLoadSpeed;
+
+      logD("RF5: loading sample %d to $%.4x... (%d/%d)",sampleLoadIndexEffective,sampleLoadAddr,sampleLoadPos,sampleLoadLen);
+
+      for (; sampleLoadPos<sampleLoadLen && (--bytesToLoad); sampleLoadPos++) {
+        if (sampleLoadPos>=s->samples) {
+          // end of sample marker
+          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=0xff;
+        } else {
+          signed char val=s->data8[sampleLoadPos];
+          CLAMP_VAR(val,-127,126);
+          sampleMem[(sampleLoadAddr+sampleLoadPos)&0xffff]=(val>0)?(val|0x80):(0-val);
+        }
+
+        if (sampleLoadPos==0xffff) {
+          sampleLoadLen=0;
+          break;
+        }
+      }
+
+      if (sampleLoadPos>=sampleLoadLen) {
+        sampleLoadLen=0;
+      }
+    }
+  }
+
   for (int i=0; i<8; i++) {
     chan[i].std.next();
     if (chan[i].std.vol.had) {
@@ -255,6 +285,38 @@ int DivPlatformRF5C68::dispatch(DivCommand c) {
       chan[c.chan].pitch=c.value;
       chan[c.chan].freqChanged=true;
       break;
+    case DIV_CMD_RAM_LOAD:
+      if (c.value2==1) {
+        sampleLoadIndex&=0x00ff;
+        sampleLoadIndex|=(c.value&0xff)<<8;
+      } else if (c.value2==0) {
+        sampleLoadIndex&=0xff00;
+        sampleLoadIndex|=(c.value&0xff);
+
+        // start loading now
+        if (sampleLoadIndex<parent->song.sampleLen) {
+          DivSample* s=parent->getSample(sampleLoadIndex);
+
+          // +32 for end of sample marker
+          sampleLoadLen=MIN(65535,s->samples+32);
+          sampleLoadPos=0;
+          sampleOffRFC[sampleLoadIndex]=sampleLoadAddr;
+          sampleLoadIndexEffective=sampleLoadIndex;
+          logD("sample load ready for sample %d at $%.4x ($%.4x bytes)",sampleLoadIndex,sampleLoadAddr,sampleLoadLen);
+        } else {
+          logW("tried to load invalid sample %d!",sampleLoadIndex);
+        }
+      }
+      break;
+    case DIV_CMD_RAM_LOAD_ADDR:
+      if (c.value2==1) {
+        sampleLoadAddr&=0x00ff;
+        sampleLoadAddr|=(c.value&0xff)<<8;
+      } else if (c.value2==0) {
+        sampleLoadAddr&=0xff00;
+        sampleLoadAddr|=(c.value&0xff);
+      }
+      break;
     case DIV_CMD_NOTE_PORTA: {
       int destFreq=chan[c.chan].calcBaseFreq(c.value2+chan[c.chan].sampleNoteDelta);
       bool return2=false;
@@ -359,6 +421,16 @@ void DivPlatformRF5C68::reset() {
     chWrite(i,0,255);
     chWrite(i,1,isMuted[i]?0:255);
   }
+
+  // initialize sample memory
+  memcpy(sampleMem,sampleMemOrig,getSampleMemCapacity());
+  memcpy(sampleOffRFC,sampleOffRFCOrig,32768*sizeof(unsigned int));
+
+  sampleLoadAddr=0;
+  sampleLoadLen=0;
+  sampleLoadPos=0;
+  sampleLoadIndex=0; // idle
+  sampleLoadIndexEffective=0;
 }
 
 int DivPlatformRF5C68::getOutputCount() {
@@ -402,6 +474,7 @@ void DivPlatformRF5C68::setFlags(const DivConfig& flags) {
   }
   CHECK_CUSTOM_CLOCK;
   chipType=flags.getInt("chipType",0);
+  sampleLoadSpeed=CLAMP(flags.getInt("sampleLoadSpeed",1024),1,8192);
   rate=chipClock/384;
   for (int i=0; i<8; i++) {
     oscBuf[i]->setRate(rate);
@@ -452,8 +525,8 @@ const DivMemoryComposition* DivPlatformRF5C68::getMemCompo(int index) {
 }
 
 void DivPlatformRF5C68::renderSamples(int sysID) {
-  memset(sampleMem,0,getSampleMemCapacity());
-  memset(sampleOffRFC,0,32768*sizeof(unsigned int));
+  memset(sampleMemOrig,0,getSampleMemCapacity());
+  memset(sampleOffRFCOrig,0,32768*sizeof(unsigned int));
   memset(sampleLoaded,0,32768*sizeof(bool));
 
   memCompo=DivMemoryComposition();
@@ -463,23 +536,23 @@ void DivPlatformRF5C68::renderSamples(int sysID) {
   for (int i=0; i<parent->song.sampleLen; i++) {
     DivSample* s=parent->song.sample[i];
     if (!s->renderOn[0][sysID]) {
-      sampleOffRFC[i]=0;
+      sampleOffRFCOrig[i]=0;
       continue;
     }
 
     int length=s->getLoopEndPosition(DIV_SAMPLE_DEPTH_8BIT);
     int actualLength=MIN((int)(getSampleMemCapacity()-memPos)-32,length);
     if (actualLength>0) {
-      sampleOffRFC[i]=memPos;
+      sampleOffRFCOrig[i]=memPos;
       memCompo.entries.push_back(DivMemoryEntry(DIV_MEMORY_SAMPLE,"Sample",i,memPos,memPos+actualLength+32));
       for (int j=0; j<actualLength; j++) {
         // convert to signed magnitude
         signed char val=s->data8[j];
         CLAMP_VAR(val,-127,126);
-        sampleMem[memPos++]=(val>0)?(val|0x80):(0-val);
+        sampleMemOrig[memPos++]=(val>0)?(val|0x80):(0-val);
       }
       // write end of sample marker
-      memset(&sampleMem[memPos],0xff,32);
+      memset(&sampleMemOrig[memPos],0xff,32);
       memPos+=32;
     }
     if (actualLength<length) {
@@ -494,6 +567,8 @@ void DivPlatformRF5C68::renderSamples(int sysID) {
 
   memCompo.used=sampleMemLen;
   memCompo.capacity=getSampleMemCapacity(0);
+
+  memcpy(sampleMem,sampleMemOrig,getSampleMemCapacity());
 }
 
 int DivPlatformRF5C68::init(DivEngine* p, int channels, int sugRate, const DivConfig& flags) {
@@ -507,6 +582,7 @@ int DivPlatformRF5C68::init(DivEngine* p, int channels, int sugRate, const DivCo
     oscBuf[i]=new DivDispatchOscBuffer;
   }
   sampleMem=new unsigned char[getSampleMemCapacity()];
+  sampleMemOrig=new unsigned char[getSampleMemCapacity()];
   sampleMemLen=0;
   setFlags(flags);
   reset();
@@ -516,6 +592,7 @@ int DivPlatformRF5C68::init(DivEngine* p, int channels, int sugRate, const DivCo
 
 void DivPlatformRF5C68::quit() {
   delete[] sampleMem;
+  delete[] sampleMemOrig;
   for (int i=0; i<8; i++) {
     delete oscBuf[i];
   }
@@ -524,11 +601,13 @@ void DivPlatformRF5C68::quit() {
 // initialization of important arrays
 DivPlatformRF5C68::DivPlatformRF5C68() {
   sampleOffRFC=new unsigned int[32768];
+  sampleOffRFCOrig=new unsigned int[32768];
   sampleLoaded=new bool[32768];
 }
 
 DivPlatformRF5C68::~DivPlatformRF5C68() {
   delete[] sampleOffRFC;
+  delete[] sampleOffRFCOrig;
   delete[] sampleLoaded;
   samplePitchTable.destroy<Channel>(chan,8);
 }

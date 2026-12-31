@@ -177,9 +177,9 @@ void DivPlatformC64::acquire(short** buf, size_t len) {
       sid_fp->clock(4,&buf[0][i]);
       if (++writeOscBuf>=4) {
         writeOscBuf=0;
-        oscBuf[0]->putSample(i,runFakeFilter(0,(sid_fp->lastChanOut[0]-dcOff)>>5));
-        oscBuf[1]->putSample(i,runFakeFilter(1,(sid_fp->lastChanOut[1]-dcOff)>>5));
-        oscBuf[2]->putSample(i,runFakeFilter(2,(sid_fp->lastChanOut[2]-dcOff)>>5));
+        oscBuf[0]->putSample(i,runFakeFilter(0,(int)(sid_fp->lastChanOut[0]*32767.0f)));
+        oscBuf[1]->putSample(i,runFakeFilter(1,(int)(sid_fp->lastChanOut[1]*32767.0f)));
+        oscBuf[2]->putSample(i,runFakeFilter(2,(int)(sid_fp->lastChanOut[2]*32767.0f)));
         oscBuf[3]->putSample(i,isMuted[3]?0:(chan[3].pcmOut<<11));
       }
     } else {
@@ -240,6 +240,7 @@ void DivPlatformC64::tick(bool sysTick) {
 
     if (chan[i].std.vol.had) {
       vol=MIN(15,chan[i].std.vol.val);
+      effectiveVolCh=i;
       willUpdateFilter=true;
     }
 
@@ -507,6 +508,7 @@ int DivPlatformC64::dispatch(DivCommand c) {
       if (c.chan>2) break;
       if (chan[c.chan].vol!=c.value) {
         chan[c.chan].vol=c.value;
+        effectiveVolCh=c.chan;
         if (!chan[c.chan].std.vol.has) {
           chan[c.chan].outVol=c.value;
           vol=chan[c.chan].outVol;
@@ -819,6 +821,14 @@ DivChannelModeHints DivPlatformC64::getModeHints(int ch) {
   return ret;
 }
 
+DivGlobalRegState* DivPlatformC64::getGlobalRegState(unsigned int index) {
+  if (index==0) {
+    volState.effectiveChan=effectiveVolCh;
+    return &volState;
+  }
+  return NULL;
+}
+
 DivDispatchOscBuffer* DivPlatformC64::getOscBuffer(int ch) {
   return oscBuf[ch];
 }
@@ -864,6 +874,7 @@ void DivPlatformC64::reset() {
 
   cutoff_slide=0;
   pcmCycle=0;
+  effectiveVolCh=-1;
 
   if (sidCore==2) {
     dSID_init(sid_d,chipClock,rate,sidIs6581?6581:8580,needInitTables);
@@ -877,17 +888,8 @@ void DivPlatformC64::reset() {
   } else if (sidCore==1) {
     sid_fp->reset();
     for (int i=0; i<3; i++) {
-      sid_fp->write(i*7+5,testAD);
-      sid_fp->write(i*7+6,testSR);
-      sid_fp->write(i*7+4,8);
+      sid_fp->mute(i,isMuted[i]);
     }
-    sid_fp->clockSilent(30000);
-    for (int i=0; i<3; i++) {
-      sid_fp->write(i*7+5,testAD);
-      sid_fp->write(i*7+6,testSR);
-      sid_fp->write(i*7+4,0);
-    }
-    sid_fp->clockSilent(30000);
   } else {
     sid->reset();
   }
@@ -942,7 +944,7 @@ void DivPlatformC64::setFlags(const DivConfig& flags) {
   rate=chipClock;
   if (sidCore>0) {
     rate/=(sidCore==2)?coreQuality:4;
-    if (sidCore==1) sid_fp->setSamplingParameters(chipClock,reSIDfp::DECIMATE,rate,0);
+    if (sidCore==1) sid_fp->setSamplingParameters(chipClock,reSIDfp::DECIMATE,rate);
   }
   for (int i=0; i<4; i++) {
     oscBuf[i]->setRate(rate);
@@ -1039,7 +1041,7 @@ int DivPlatformC64::init(DivEngine* p, int channels, int sugRate, const DivConfi
     if (sidCore==2) {
       // do nothing
     } else if (sidCore==1) {
-      sid_fp->setChipModel(reSIDfp::MOS6581);
+      sid_fp->setChipModel(reSIDfp::ChipModel::MOS6581);
     } else {
       sid->set_chip_model(MOS6581);
     }
@@ -1047,11 +1049,17 @@ int DivPlatformC64::init(DivEngine* p, int channels, int sugRate, const DivConfi
     if (sidCore==2) {
       // do nothing
     } else if (sidCore==1) {
-      sid_fp->setChipModel(reSIDfp::MOS8580);
+      sid_fp->setChipModel(reSIDfp::ChipModel::CSG8580);
     } else {
       sid->set_chip_model(MOS8580);
     }
   }
+
+  volState.name="Volume";
+  volState.type=1;
+  volState.bits=0;
+  volState.firstChan=0;
+  volState.lastChan=2;
 
   setFlags(flags);
 

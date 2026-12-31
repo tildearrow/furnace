@@ -83,6 +83,11 @@ void initSystemPresetsSample(std::vector<FurnaceGUISysCategory>& sysCategories) 
     }
   );
   ENTRY(
+    _("32X PWM"), {
+      CH(DIV_SYSTEM_PWM, 1.0f, 0, "")
+    }
+  );
+  ENTRY(
     _("Ensoniq ES5506 (OTTO)"), {
       CH(DIV_SYSTEM_ES5506, 1.0f, 0, "channels=31")
     }
@@ -113,7 +118,7 @@ void initSystemPresetsSample(std::vector<FurnaceGUISysCategory>& sysCategories) 
     }
   );
     SUB_ENTRY(
-      "Yamaha YMF278B (drums mode)", {
+      "Yamaha YMF278B (OPL4) (drums mode)", {
         CH(DIV_SYSTEM_OPL4_DRUMS, 1.0f, 0, "")
       }
     );

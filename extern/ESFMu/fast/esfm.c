@@ -1191,7 +1191,12 @@ ESFM_envelope_wavegen(uint3 waveform, int16 phase, uint10 envelope)
 	out = exprom_shifted[level];
 	if (lookup & 0x8000)
 	{
-		out = -out;
+		// Hardware uses one's-complement negation of the truncated
+		// magnitude here (zero remains zero).
+		if (out != 0)
+		{
+			out = -out - 1;
+		}
 	}
 	return out;
 }
@@ -1668,7 +1673,9 @@ ESFM_phase_generate(esfm_slot *slot)
 				break;
 			case 3:
 				// TC
-				slot->in.phase_out = (rm_xor << 9) | 0x80;
+				// Native mode uses a 0x100 base phase here (unlike
+				// OPL3 rhythm mode's 0x80). OP4 is modulated normally.
+				slot->in.phase_out = (rm_xor << 9) | 0x100;
 				break;
 		}
 	}
@@ -1798,36 +1805,6 @@ ESFM_phase_generate_emu(esfm_slot *slot)
 	chip->lfsr = (noise >> 1) | (n_bit << 22);
 }
 
-/**
- * TODO: Figure out what's ACTUALLY going on inside the real chip!
- * This is not accurate at all, but it's the closest I was able to get with
- * empirical testing (and it's closer than nothing).
- */
-/* ------------------------------------------------------------------------- */
-static int16
-ESFM_slot3_noise3_mod_input_calc(esfm_slot *slot)
-{
-	esfm_channel *channel = slot->channel;
-	int16 phase;
-	int13 output_buf = *channel->slots[1].in.mod_input;
-	int i;
-	
-	// Go through previous slots' partial results and recalculate outputs
-	// (we skip slot 0 because its calculation happens at the end, not at the beginning)
-	for (i = 1; i < 3; i++)
-	{
-		// double the pitch
-		phase = channel->slots[i].in.phase_acc >> 8;
-		if (channel->slots[i].mod_in_level)
-		{
-			phase += output_buf >> (7 - channel->slots[i].mod_in_level);
-		}
-		output_buf = ESFM_envelope_wavegen(channel->slots[2].waveform, phase, channel->slots[i].in.eg_output);
-	}
-
-	return output_buf >> (8 - slot->mod_in_level);
-}
-
 /* ------------------------------------------------------------------------- */
 static void
 ESFM_slot_generate(esfm_slot *slot)
@@ -1846,14 +1823,7 @@ ESFM_slot_generate(esfm_slot *slot)
 	phase = slot->in.phase_out;
 	if (slot->mod_in_level)
 	{
-		if (slot->slot_idx == 3 && slot->rhy_noise == 3)
-		{
-			phase += ESFM_slot3_noise3_mod_input_calc(slot);
-		}
-		else
-		{
-			phase += *slot->in.mod_input >> (7 - slot->mod_in_level);
-		}
+		phase += *slot->in.mod_input >> (7 - slot->mod_in_level);
 	}
 	slot->in.output = ESFM_envelope_wavegen(slot->waveform, phase, slot->in.eg_output);
 	if (slot->output_level)
@@ -2016,7 +1986,10 @@ ESFM_process_feedback(esfm_chip *chip)
 	o_ = exprom_shifted[level_]; \
 	if (lookup_ & 0x8000) \
 	{ \
-		o_ = -o_; \
+		if (o_ != 0) \
+		{ \
+			o_ = -o_ - 1; \
+		} \
 	} \
 	out##k = o_; \
 	pa##k += off##k; \

@@ -655,4 +655,12 @@ hex | description
  e2 | LFO4 (b)
 ----|------------------------------------
  e3 | test register write (bb)
+----|------------------------------------
+    | **sample RAM load commands**
+ e4 | set load address (bb)
+    | - first byte is the value
+    | - second byte is which byte to update
+ e5 | load sample (bb)
+    | - first byte is the sample
+    | - second byte is which byte to update (to index sample >255)
 ```
