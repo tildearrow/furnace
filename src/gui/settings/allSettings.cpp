@@ -130,6 +130,7 @@ static const char* opl2Cores[]={
   "Nuked-OPL3",
   "ymfm",
   "YM3812-LLE",
+  "Nuked-CQM",
   "Nuked-OPL2 Lite"
 };
 
@@ -615,10 +616,6 @@ void FurnaceGUI::initSettings() {
         _N("Save unused patterns"),
         saveUnusedPatterns
       ),
-      SETTING_CHECKBOX(
-        _N("Don't apply compatibility flags when loading .dmf"),
-        noDMFCompat
-      ).Tooltip(_("do not report any issues arising from the use of this option!")),
       SettingEntry::Radio(
         _N("Play after opening song:"),"playOnLoad",&settings.playOnLoad,{
         {_N("No##pol0"),0},
@@ -716,12 +713,12 @@ void FurnaceGUI::initSettings() {
         ImGui::SameLine();
         if (ImGui::Button(_("Reset to defaults"))) {
           settings.initialSys.clear();
-          settings.initialSys.set("id0",e->systemToFileFur(DIV_SYSTEM_YM2612));
+          settings.initialSys.set("id0",e->systemToFileFur(DIV_SYSTEM_YM2612_NEW));
           settings.initialSys.set("vol0",1.0f);
           settings.initialSys.set("pan0",0.0f);
           settings.initialSys.set("fr0",0.0f);
           settings.initialSys.set("flags0","");
-          settings.initialSys.set("chans0",e->getChannelCount(DIV_SYSTEM_YM2612));
+          settings.initialSys.set("chans0",e->getChannelCount(DIV_SYSTEM_YM2612_NEW));
           settings.initialSys.set("id1",e->systemToFileFur(DIV_SYSTEM_SMS));
           settings.initialSys.set("vol1",0.5f);
           settings.initialSys.set("pan1",0.0f);
@@ -856,12 +853,12 @@ void FurnaceGUI::initSettings() {
         }
 
         if (sysCount<32) if (ImGui::Button(ICON_FA_PLUS "##InitSysAdd")) {
-          settings.initialSys.set(fmt::sprintf("id%d",sysCount),(int)e->systemToFileFur(DIV_SYSTEM_YM2612));
+          settings.initialSys.set(fmt::sprintf("id%d",sysCount),(int)e->systemToFileFur(DIV_SYSTEM_YM2612_NEW));
           settings.initialSys.set(fmt::sprintf("vol%d",sysCount),1.0f);
           settings.initialSys.set(fmt::sprintf("pan%d",sysCount),0.0f);
           settings.initialSys.set(fmt::sprintf("fr%d",sysCount),0.0f);
           settings.initialSys.set(fmt::sprintf("flags%d",sysCount),"");
-          settings.initialSys.set(fmt::sprintf("chans%d",sysCount),e->getChannelCount(DIV_SYSTEM_YM2612));
+          settings.initialSys.set(fmt::sprintf("chans%d",sysCount),e->getChannelCount(DIV_SYSTEM_YM2612_NEW));
         }
 
         return ret;
@@ -907,6 +904,10 @@ void FurnaceGUI::initSettings() {
     }),
     // TODO: configuration import/export/reset options should be in a menu next to search.
     SUBCATEGORY(_N("Import"),{
+      SETTING_CHECKBOX(
+        _N("Don't apply compatibility flags when loading .dmf"),
+        noDMFCompat
+      ).Tooltip(_("do not report any issues arising from the use of this option!")),
       SETTING_CHECKBOX(
         _N("Use OPL3 instead of OPL2 for S3M import"),
         s3mOPL3
@@ -2742,6 +2743,7 @@ void FurnaceGUI::initSettings() {
       SETTING_COLOR(GUI_COLOR_CHANNEL_PCM),
       SETTING_COLOR(GUI_COLOR_CHANNEL_WAVE),
       SETTING_COLOR(GUI_COLOR_CHANNEL_OP),
+      SETTING_COLOR(GUI_COLOR_CHANNEL_TIMER),
       SETTING_COLOR(GUI_COLOR_CHANNEL_MUTED),
     }),
     SUBCATEGORY(_N("Pattern"), {
@@ -2935,6 +2937,8 @@ void FurnaceGUI::initSettings() {
       SETTING_KEYBIND(GUI_ACTION_INS_DOWN),
       SETTING_KEYBIND(GUI_ACTION_STEP_UP),
       SETTING_KEYBIND(GUI_ACTION_STEP_DOWN),
+      SETTING_KEYBIND(GUI_ACTION_STEP_UP_COARSE),
+      SETTING_KEYBIND(GUI_ACTION_STEP_DOWN_COARSE),
       SETTING_KEYBIND(GUI_ACTION_TOGGLE_EDIT),
       SETTING_KEYBIND(GUI_ACTION_METRONOME),
       SETTING_KEYBIND(GUI_ACTION_ORDER_LOCK),

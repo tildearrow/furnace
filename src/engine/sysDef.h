@@ -55,26 +55,49 @@ enum DivChanTypes {
   DIV_CH_NOISE=2,
   DIV_CH_WAVE=3,
   DIV_CH_PCM=4,
-  DIV_CH_OP=5
+  DIV_CH_OP=5,
+  DIV_CH_TIMER=6
+};
+
+enum DivChanFlags: unsigned int {
+  DIV_CHFLAG_NONE=0,
+  // marks the channel as "auxiliary". prevents it from being rendered during audio export.
+  DIV_CHFLAG_AUXILIARY=1,
+  // specifies that this channel lacks volume control. the GUI will hide the volume column if this flag is set.
+  // keep in mind that on/off counts as volume control, so PC Speaker-like chips do not merit this flag!
+  // usually auxiliary channels are the ones deserving this flag.
+  DIV_CHFLAG_NO_VOLUME=2,
+  // tells the GUI that a button should be displayed in this channel for switching between normal and ExtCh mode in OPN chips.
+  // uses DivSysDef::variantChip.
+  DIV_CHFLAG_VARIANT_EXTCH=4,
+  // tells the GUI that a button should be displayed in this channel for switching between normal and drums mode in OPL chips.
+  // uses DivSysDef::variantChip.
+  DIV_CHFLAG_VARIANT_DRUMS=8,
+  // tells the GUI that a button should be displayed in this channel to select a different software PCM mode.
+  // used by YM2612.
+  DIV_CHFLAG_SOFTPCM_MENU=16,
 };
 
 struct DivChanDef {
   String name;
   String shortName;
   int type;
+  unsigned int flags;
   // 0: primary
   // 1: alternate (usually PCM)
   DivInstrumentType insType[2];
 
-  DivChanDef(const String& n, const String& sn, int t, DivInstrumentType insT, DivInstrumentType insT2=DIV_INS_NULL):
+  DivChanDef(const String& n, const String& sn, int t, DivInstrumentType insT, DivInstrumentType insT2=DIV_INS_NULL, unsigned int f=0):
     name(n),
     shortName(sn),
     type(t),
+    flags(f),
     insType{insT,insT2} {}
   DivChanDef():
     name("??"),
     shortName("??"),
     type(DIV_CH_NOISE),
+    flags(0),
     insType{DIV_INS_NULL,DIV_INS_NULL} {}
 };
 
@@ -114,6 +137,7 @@ struct DivSysDef {
   unsigned short waveWidth, waveHeight;
   unsigned int vgmVersion;
   unsigned int sampleFormatMask;
+  int variantChip;
 
   DivChanDefFunc getChanDef;
 
@@ -122,7 +146,7 @@ struct DivSysDef {
   const EffectHandlerMap preEffectHandlers;
   DivSysDef(
     const char* sysName, const char* sysNameJ, unsigned short fileID, unsigned char fileID_DMF, int chans, int minCh, int maxCh,
-    bool isFMChip, bool isSTDChip, unsigned int vgmVer, bool compound, unsigned int formatMask, unsigned short waveWid, unsigned short waveHei,
+    bool isFMChip, bool isSTDChip, unsigned int vgmVer, bool compound, unsigned int formatMask, unsigned short waveWid, unsigned short waveHei, int varChip,
     const char* desc,
     DivChanDefFunc gcdFunc,
     const EffectHandlerMap fxHandlers_={},
@@ -143,6 +167,7 @@ struct DivSysDef {
     waveHeight(waveHei),
     vgmVersion(vgmVer),
     sampleFormatMask(formatMask),
+    variantChip(varChip),
     getChanDef(gcdFunc),
     effectHandlers(fxHandlers_),
     postEffectHandlers(postFxHandlers_),
@@ -267,8 +292,33 @@ enum DivSystem {
   DIV_SYSTEM_C64_PCM,
   DIV_SYSTEM_NAMCO_POLEPOS,
   DIV_SYSTEM_KLATTSCH,
+  DIV_SYSTEM_SAA1099_NEW,
+
+  DIV_SYSTEM_YM2203_NEW,
+  DIV_SYSTEM_YM2608_NEW,
+  DIV_SYSTEM_YM2610_NEW,
+  DIV_SYSTEM_YM2610B_NEW,
+  DIV_SYSTEM_YM2612_NEW,
+  DIV_SYSTEM_YM2203_EXT_NEW,
+  DIV_SYSTEM_YM2608_EXT_NEW,
+  DIV_SYSTEM_YM2610_EXT_NEW,
+  DIV_SYSTEM_YM2610B_EXT_NEW,
+  DIV_SYSTEM_YM2612_EXT_NEW,
+
+  DIV_SYSTEM_PWM,
 
   DIV_SYSTEM_MAX
+};
+
+struct DivSysUpgradePath {
+  DivSystem newSys;
+  int newSysChans;
+  DivSysUpgradePath(DivSystem ns, int nsc):
+    newSys(ns),
+    newSysChans(nsc) {}
+  DivSysUpgradePath():
+    newSys(DIV_SYSTEM_NULL),
+    newSysChans(0) {}
 };
 
 #endif

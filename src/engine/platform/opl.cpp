@@ -2842,6 +2842,9 @@ int DivPlatformOPL::dispatch(DivCommand c) {
         immWrite(PCM_ADDR_TL+PCM_REG(c.chan),((0x7f-chan[c.chan].outVol)<<1)|(chan[c.chan].levelDirect?1:0));
       }
       break;
+    case DIV_CMD_TEST_REG:
+      immWrite(c.value,c.value2);
+      break;
     case DIV_CMD_MACRO_OFF:
       chan[c.chan].std.mask(c.value,true);
       break;
@@ -3341,14 +3344,6 @@ int DivPlatformOPL::getPortaFloor(int ch) {
 
 void DivPlatformOPL::setCore(unsigned char which) {
   emuCore=which;
-  if (chipType==1 || chipType==2 || chipType==8950) {
-    // i know this is an ugly hack but it allows me to remove the CQM option from settings for OPL1/2...
-    if (emuCore==3) {
-      emuCore=4;
-    } else if (emuCore==4) {
-      emuCore=3;
-    }
-  }
 }
 
 void DivPlatformOPL::setOPLType(int type, bool drums) {

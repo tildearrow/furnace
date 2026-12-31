@@ -529,7 +529,13 @@ void DivEngine::initSongWithDesc(const char* description, bool inBase64, bool ol
     if (song.system[index]==DIV_SYSTEM_NULL) {
       break;
     }
-    song.systemChans[index]=c.getInt(fmt::sprintf("chans%d",index),getChannelCount(song.system[index]));
+    DivSysUpgradePath newSys=getSystemUpgradePath(song.system[index]);
+    if (newSys.newSys!=DIV_SYSTEM_NULL) {
+      song.system[index]=newSys.newSys;
+      song.systemChans[index]=newSys.newSysChans;
+    } else {
+      song.systemChans[index]=c.getInt(fmt::sprintf("chans%d",index),getChannelCount(song.system[index]));
+    }
     chanCount+=song.systemChans[index];
     if (chanCount>DIV_MAX_CHANS) {
       song.system[index]=DIV_SYSTEM_NULL;
@@ -667,6 +673,40 @@ void DivEngine::copyChannel(int src, int dest) {
   curSubSong->chanColor[dest]=curSubSong->chanColor[src];
 }
 
+void DivEngine::copyChannelAll(int src, int dest) {
+  logV("copying channel %d to %d",src,dest);
+  if (src==dest) {
+    logV("not copying because it's the same channel!");
+    return;
+  }
+
+  for (DivSubSong* subSong: song.subsong) {
+    for (int i=0; i<DIV_MAX_PATTERNS; i++) {
+      subSong->orders.ord[dest][i]=subSong->orders.ord[src][i];
+
+      DivPattern* srcPat=subSong->pat[src].data[i];
+      DivPattern* destPat=subSong->pat[dest].data[i];
+      if (srcPat==NULL) {
+        if (destPat!=NULL) {
+          delete destPat;
+          subSong->pat[dest].data[i]=NULL;
+        }
+      } else {
+        subSong->pat[src].data[i]->copyOn(subSong->pat[dest].getPattern(i, true));
+      }
+    }
+
+    subSong->pat[dest].effectCols=subSong->pat[src].effectCols;
+
+    subSong->chanName[dest]=subSong->chanName[src];
+    subSong->chanShortName[dest]=subSong->chanShortName[src];
+    subSong->chanShow[dest]=subSong->chanShow[src];
+    subSong->chanShowChanOsc[dest]=subSong->chanShowChanOsc[src];
+    subSong->chanCollapse[dest]=subSong->chanCollapse[src];
+    subSong->chanColor[dest]=subSong->chanColor[src];
+  }
+}
+
 void DivEngine::swapChannels(int src, int dest) {
   logV("swapping channel %d with %d",src,dest);
   if (src==dest) {
@@ -708,6 +748,51 @@ void DivEngine::swapChannels(int src, int dest) {
   curSubSong->chanShowChanOsc[dest]=prevChanShowChanOsc;
   curSubSong->chanCollapse[dest]=prevChanCollapse;
   curSubSong->chanColor[dest]=prevChanColor;
+}
+
+void DivEngine::swapChannelsAll(int src, int dest) {
+  logV("swapping channel %d with %d on all subsongs",src,dest);
+  if (src==dest) {
+    logV("not swapping channels because it's the same channel!");
+    return;
+  }
+
+  for (DivSubSong* subSong: song.subsong) {
+    for (int i=0; i<DIV_MAX_PATTERNS; i++) {
+      subSong->orders.ord[dest][i]^=subSong->orders.ord[src][i];
+      subSong->orders.ord[src][i]^=subSong->orders.ord[dest][i];
+      subSong->orders.ord[dest][i]^=subSong->orders.ord[src][i];
+  
+      DivPattern* prev=subSong->pat[src].data[i];
+      subSong->pat[src].data[i]=subSong->pat[dest].data[i];
+      subSong->pat[dest].data[i]=prev;
+    }
+  
+    subSong->pat[src].effectCols^=subSong->pat[dest].effectCols;
+    subSong->pat[dest].effectCols^=subSong->pat[src].effectCols;
+    subSong->pat[src].effectCols^=subSong->pat[dest].effectCols;
+  
+    String prevChanName=subSong->chanName[src];
+    String prevChanShortName=subSong->chanShortName[src];
+    bool prevChanShow=subSong->chanShow[src];
+    bool prevChanShowChanOsc=subSong->chanShowChanOsc[src];
+    unsigned char prevChanCollapse=subSong->chanCollapse[src];
+    unsigned int prevChanColor=subSong->chanColor[src];
+  
+    subSong->chanName[src]=subSong->chanName[dest];
+    subSong->chanShortName[src]=subSong->chanShortName[dest];
+    subSong->chanShow[src]=subSong->chanShow[dest];
+    subSong->chanShowChanOsc[src]=subSong->chanShowChanOsc[dest];
+    subSong->chanCollapse[src]=subSong->chanCollapse[dest];
+    subSong->chanColor[src]=subSong->chanColor[dest];
+  
+    subSong->chanName[dest]=prevChanName;
+    subSong->chanShortName[dest]=prevChanShortName;
+    subSong->chanShow[dest]=prevChanShow;
+    subSong->chanShowChanOsc[dest]=prevChanShowChanOsc;
+    subSong->chanCollapse[dest]=prevChanCollapse;
+    subSong->chanColor[dest]=prevChanColor;
+  }
 }
 
 void DivEngine::stompChannel(int ch) {
@@ -1019,41 +1104,29 @@ void DivEngine::delUnusedSamples() {
   notifyPitchTable();
 }
 
-bool DivEngine::sysChanCountChange(int firstChan, int before, int after) {
-  if (song.chans-before+after>DIV_MAX_CHANS) {
-    return false;
-  }
-
-  int chanMovement=after-before;
-  int lastChan=firstChan+before;
-  if (chanMovement!=0) {
-    if (chanMovement>0) {
-      // add channels
-      for (int i=song.chans+chanMovement-1; i>=lastChan+chanMovement; i--) {
-        swapChannels(i,i-chanMovement);
-      }
-      for (int i=lastChan; i<lastChan+chanMovement; i++) {
-        stompChannel(i);
-      }
-    } else {
-      // remove channels
-      for (int i=lastChan+chanMovement; i<lastChan; i++) {
-        stompChannel(i);
-      }
-      for (int i=lastChan+chanMovement; i<song.chans+chanMovement; i++) {
-        swapChannels(i,i-chanMovement);
-      }
-    }
-  }
-  return true;
-}
-
 bool DivEngine::changeSystem(int index, DivSystem which, bool preserveOrder) {
   if (index<0 || index>=song.systemLen) {
     lastError=_("invalid index");
     return false;
   }
   unsigned short newChanCount=getChannelCount(which);
+
+  // special case for YM2612...
+  // preserve sample channel count if switching modes
+  if (song.system[index]==DIV_SYSTEM_YM2612_NEW && which==DIV_SYSTEM_YM2612_EXT_NEW) {
+    // normal -> ext
+    if (song.systemChans[index]>=6 && song.systemChans[index]<=9) {
+      // 3 op chans + 1 CSM
+      newChanCount=song.systemChans[index]+4;
+    }
+  } else if (song.system[index]==DIV_SYSTEM_YM2612_EXT_NEW && which==DIV_SYSTEM_YM2612_NEW) {
+    // ext -> normal
+    if (song.systemChans[index]>=9 && song.systemChans[index]<=12) {
+      // 3 op chans + 1 CSM
+      newChanCount=song.systemChans[index]-4;
+    }
+  }
+
   if (song.chans-song.systemChans[index]+newChanCount>DIV_MAX_CHANS) {
     lastError=fmt::sprintf(_("max number of total channels is %d"),DIV_MAX_CHANS);
     return false;
@@ -1066,15 +1139,22 @@ bool DivEngine::changeSystem(int index, DivSystem which, bool preserveOrder) {
   if (!preserveOrder) {
     int firstChan=0;
     while (song.dispatchOfChan[firstChan]!=index) firstChan++;
+
+    sysConversionPre(firstChan,song.system[index],which,song.systemChans[index],newChanCount);
+
     if (!sysChanCountChange(firstChan,song.systemChans[index],newChanCount)) {
       logE("it should not be failing here!");
       abort();
     }
+
+    sysConversionPost(firstChan,song.system[index],which,song.systemChans[index],newChanCount);
   }
+
+  bool shouldClearFlags=(getParentSystem(which)!=song.system[index] && getParentSystem(song.system[index])!=which);
 
   song.system[index]=which;
   song.systemChans[index]=newChanCount;
-  song.systemFlags[index].clear();
+  if (shouldClearFlags) song.systemFlags[index].clear();
   song.recalcChans();
   saveLock.unlock();
   BUSY_END;
@@ -2266,33 +2346,6 @@ int DivEngine::divToFileRate(int drate) {
 
 void DivEngine::testFunction() {
   logI("it works!");
-}
-
-int DivEngine::getEffectiveSampleRate(int rate) {
-  if (rate<1) return 0;
-  switch (song.system[0]) {
-    case DIV_SYSTEM_YMU759:
-      return 8000;
-    case DIV_SYSTEM_YM2612: case DIV_SYSTEM_YM2612_EXT:
-      return 1278409/(1280000/rate);
-    case DIV_SYSTEM_PCE:
-      return 1789773/(1789773/rate);
-    case DIV_SYSTEM_SEGAPCM:
-      return (31250*MIN(255,(rate*255/31250)))/255;
-    case DIV_SYSTEM_QSOUND:
-      return (24038*MIN(65535,(rate*4096/24038)))/4096;
-    case DIV_SYSTEM_YM2610_FULL: case DIV_SYSTEM_YM2610_FULL_EXT: case DIV_SYSTEM_YM2610B: case DIV_SYSTEM_YM2610B_EXT:
-      return 18518;
-    case DIV_SYSTEM_VERA:
-      return (48828*MIN(128,(rate*128/48828)))/128;
-    case DIV_SYSTEM_X1_010:
-      return (31250*MIN(255,(rate*16/31250)))/16; // TODO: support variable clock case
-    case DIV_SYSTEM_ES5506:
-      return (31250*MIN(131071,(rate*2048/31250)))/2048; // TODO: support variable clock, channel limit case
-    default:
-      break;
-  }
-  return rate;
 }
 
 short DivEngine::splitNoteToNote(short note, short octave) {

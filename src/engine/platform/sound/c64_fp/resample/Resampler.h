@@ -1,7 +1,7 @@
 /*
  * This file is part of libsidplayfp, a SID player engine.
  *
- * Copyright 2011-2020 Leandro Nini <drfiemost@users.sourceforge.net>
+ * Copyright 2011-2024 Leandro Nini <drfiemost@users.sourceforge.net>
  * Copyright 2007-2010 Antti Lankila
  *
  * This program is free software; you can redistribute it and/or modify
@@ -22,11 +22,7 @@
 #ifndef RESAMPLER_H
 #define RESAMPLER_H
 
-#include <cmath>
-
-#include "../sidcxx11.h"
-
-#include "../siddefs-fp.h"
+#include <cstdint>
 
 namespace reSIDfp
 {
@@ -38,27 +34,10 @@ namespace reSIDfp
 class Resampler
 {
 protected:
-    inline short softClip(int x) const
-    {
-        constexpr int threshold = 28000;
-        if (likely(x < threshold))
-            return x;
-
-        constexpr double t = threshold / 32768.;
-        constexpr double a = 1. - t;
-        constexpr double b = 1. / a;
-
-        double value = static_cast<double>(x - threshold) / 32768.;
-        value = t + a * tanh(b * value);
-        return static_cast<short>(value * 32768.);
-    }
-
-    virtual int output() const = 0;
-
-    Resampler() {}
+    Resampler() = default;
 
 public:
-    virtual ~Resampler() {}
+    virtual ~Resampler() = default;
 
     /**
      * Input a sample into resampler. Output "true" when resampler is ready with new sample.
@@ -66,17 +45,14 @@ public:
      * @param sample input sample
      * @return true when a sample is ready
      */
-    virtual bool input(int sample) = 0;
+    virtual bool input(int32_t sample) = 0;
 
     /**
      * Output a sample from resampler.
      *
      * @return resampled sample
      */
-    short getOutput() const
-    {
-        return softClip(output());
-    }
+    virtual int32_t output() const = 0;
 
     virtual void reset() = 0;
 };

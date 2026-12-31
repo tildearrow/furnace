@@ -228,6 +228,7 @@ typedef struct {
     int freq_lfo_sign[5];
     int freq_kc_lfo[5];
     int freq_kc_lfo_l_of[2];
+    int freq_kc_lfo_add_hnz[2];
     int freq_kc_lfo_of[4];
     int freq_kc_lfo_of2[2];
     int freq_kc_corr_sub[2];

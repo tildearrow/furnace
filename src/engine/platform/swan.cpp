@@ -275,7 +275,7 @@ void DivPlatformSwan::tick(bool sysTick) {
   rWrite(0x10,sndCtrl);
 
   while (!postDACWrites.empty()) {
-    const DivRegWrite& w=postDACWrites.back();
+    const DivRegWrite& w=postDACWrites.front();
     if (dumpWrites) addWrite(w.addr,w.val);
     postDACWrites.pop();
   }

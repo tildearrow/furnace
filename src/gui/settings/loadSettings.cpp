@@ -95,7 +95,7 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
     settings.initialSys.loadFromBase64(initialSys2.c_str());
     if (settings.initialSys.getInt("id0",0)==0) {
       settings.initialSys.clear();
-      settings.initialSys.set("id0",e->systemToFileFur(DIV_SYSTEM_YM2612));
+      settings.initialSys.set("id0",e->systemToFileFur(DIV_SYSTEM_YM2612_NEW));
       settings.initialSys.set("vol0",1.0f);
       settings.initialSys.set("pan0",0.0f);
       settings.initialSys.set("fr0",0.0f);
@@ -531,7 +531,7 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
   clampSetting(settings.opn1CoreRender,0,2);
   clampSetting(settings.opnaCoreRender,0,2);
   clampSetting(settings.opnbCoreRender,0,2);
-  clampSetting(settings.opl2CoreRender,0,2);
+  clampSetting(settings.opl2CoreRender,0,4);
   clampSetting(settings.opl3CoreRender,0,2);
   clampSetting(settings.opl4CoreRender,0,1);
   clampSetting(settings.esfmCoreRender,0,1);

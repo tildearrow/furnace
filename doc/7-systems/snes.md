@@ -20,6 +20,8 @@ some notable features of the DSP are:
 
 Furnace also allows the SNES to use wavetables (and the wavetable synthesizer) in order to create more 'animated' sounds, using less memory than regular samples.
 
+an on-the-fly sample loading mechanism is implemented as well, but it's not supported on SPC export due to the format's nature.
+
 ## effects
 
 - `10xx`: **set waveform.**
@@ -60,6 +62,22 @@ Furnace also allows the SNES to use wavetables (and the wavetable synthesizer) i
     - `80` to `FF` for -128 to -1.
   - note: be sure the sum of all coefficients is between -128 and 127. sums outside that may result in overflow and therefore clicking.
   - see SnesLab for [echo filter explanations and examples](https://sneslab.net/wiki/FIR_Filter#Uses).
+- `28xx`: **set sample load address (lower byte).**
+  - the address is a 16-bit offset which determines where a sample will be loaded at.
+  - note: this feature is not supported on SPC export!
+- `29xx`: **set sample load address (upper byte).**
+  - note: this feature is not supported on SPC export!
+- `2Axx`: **load sample.**
+  - `xx` is the sample index.
+  - sample loading begins as soon as this effect is used.
+  - the sample is copied to the chip's memory at a speed which may be set in chip config (by default 256 bytes/tick).
+  - any samples that were present in the loading area will be overwritten and become corrupted!
+  - starting another sample load process while a sample is already being transferred will result in the previous sample load process being halted.
+  - note: this feature is not supported on SPC export!
+- `2Bxx`: **set upper byte of sample index.**
+  - used to load samples with index greater than 255.
+  - call before using `2Axx`!
+  - note: this feature is not supported on SPC export!
 
 ## info
 
@@ -109,6 +127,7 @@ the following options are available in the Chip Manager window:
 - **Disable Gaussian interpolation**: removes sample interpolation, resulting in crisper but aliased sound. not accurate to hardware.
 - **Anti-click**: reduces clicks in the output by using hardware envelopes to smooth them out.
   - make sure your samples start on center, or else you will still hear clicks.
+- **Sample load speed**: sets the transfer speed for on-the-fly sample loading, in bytes per tick.
 
 ## ADSR
 

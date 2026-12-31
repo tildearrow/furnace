@@ -40,8 +40,8 @@ extern const char* macroRelativeMode;
 extern const char* macroQSoundMode;
 extern const char* macroDummyMode;
 
-String macroHoverNote(int id, float val, void* u);
-String macroLFOWaves(int id, float val, void* u);
+void macroHoverNote(int id, float val, void* u);
+void macroLFOWaves(int id, float val, void* u);
 
 enum FMParams {
   FM_ALG=0,
@@ -108,5 +108,10 @@ extern const char* ssgEnvBits[5];
 #define ESFM_LONG_NAME(x) _(esfmParamLongNames[x])
 #define ESFM_NAME(x) _(esfmParamNames[x])
 #define ESFM_SHORT_NAME(x) (esfmParamShortNames[x])
+
+extern const char* saaEnvBits[9];
+extern const char* ayEnvBits[4];
+
+void macroHoverSAAEnv(int id, float val, void* u);
 
 #endif

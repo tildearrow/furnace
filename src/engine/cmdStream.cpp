@@ -563,6 +563,8 @@ bool DivCSPlayer::tick() {
           case DIV_CMD_KLATTSCH_FORMANT:
           case DIV_CMD_KLATTSCH_AMP:
           case DIV_CMD_TEST_REG:
+          case DIV_CMD_RAM_LOAD_ADDR:
+          case DIV_CMD_RAM_LOAD:
             arg0=(unsigned char)stream.readC();
             arg1=(unsigned char)stream.readC();
             break;
