@@ -80,6 +80,9 @@ bool DivEngine::convertLegacySSGEnvelope() {
         song.recalcChans();
       }
 
+      // keep track of the envelope channel
+      int envChan=firstSSGChan+3;
+
       // we need to play the song.
       // the process is roughly as follows:
       // 1. walk over the song
@@ -88,7 +91,69 @@ bool DivEngine::convertLegacySSGEnvelope() {
       // - if there is anything envelope-related, copy it to the envelope channel
       // 4. track notes
       // - if the instruments have envelope macros, create new instruments for the envelope channel and copy notes
-      
+      for (DivSubSong* subSong: song.subsonf) {
+        DivPattern* pat[4];
+        int effectCols[4];
+        // keep track of 0Bxx/0Dxx effects
+        int patStart=0;
+        int curIns[3];
+        unsigned short envPeriodState=0;
+        unsigned char autoEnv[3];
+
+        for (int j=firstSSGChan; j<firstSSGChan+3; j++) {
+          effectCols[j-firstSSGChan]=subSong->pat[j].effectCols;
+        }
+        effectCols[3]=1;
+
+        memset(curIns,-1,3*sizeof(int));
+        memset(autoEnv,0,3);
+
+        for (int j=0; j<subSong->ordersLen; j++) {
+          // cache patterns of each square channel
+          for (int k=firstSSGChan; k<firstSSGChan+3; k++) {
+            pat[k-firstSSGChan]=subSong->pat[k].getPattern(subSong->orders.ord[k][j],false);
+          }
+          // make one pattern for the envelope channel
+          subSong->orders.ord[firstSSGChan+3][j]=j;
+          pat[3]=subSong->pat[firstSSGChan+3].getPattern(j,true);
+
+          // play the song
+          for (int k=patStart; k<subSong->patLen; k++) {
+            // reset start position if we just jumped
+            if (patStart!=0) patStart=0;
+
+            for (int l=0; l<3; l++) {
+              // track instrument changes
+              if (pat[l]->data[DIV_PAT_INS]!=-1) {
+                curIns[l]=pat[l]->data[DIV_PAT_INS];
+              }
+
+              // check channel effects
+              for (int m=0; m<effectCols[l]; m++) {
+                int val=pat[l]->data[DIV_PAT_FXVAL(m)];
+                if (val<0) val=0;
+
+                switch (pat[l]->data[DIV_PAT_FX(m)]) {
+                  case 0x23: // env period low byte
+                    envPeriodState&=0xff00;
+                    envPeriodState|=(val&0xff);
+                    break;
+                  case 0x24: // env period high byte
+                    envPeriodState&=0xff;
+                    envPeriodState|=(val&0xff)<<8;
+                    break;
+                  case 0x25: // slide up
+                    break;
+                  case 0x26: // slide down
+                    break;
+                  case 0x29: // auto env
+                    break;
+                }
+              }
+            }
+          }
+        }
+      }
     }
 
     firstChan+=song.systemChans[i];
