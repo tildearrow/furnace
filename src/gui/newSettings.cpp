@@ -25,6 +25,15 @@
 #include "util.h"
 #include "intConst.h"
 
+boolReturnFunction falseLambda=[] {
+  return false;
+};
+
+boolReturnFunction trueLambda=[] {
+  return true;
+};
+
+
 SettingEntry::SettingEntry():
   type(SettingNone),
   label(NULL),
@@ -156,7 +165,7 @@ bool SettingEntry::draw(FurnaceGUI* gui) {
     case SettingSliderFloat: {
       assert(extData && "SettingSliderFloat requires extData!");
       SettingEntryNumericInputExtData<float>* data=(SettingEntryNumericInputExtData<float>*)extData;
-      if (gui->CWSliderFloat(_(label),(float*)value,data->minV,data->maxV,data->fmt)) {
+      if (gui->CWSliderFloat(_(label),(float*)value,data->minV,data->maxV,data->ffmmtt)) {
         if (getValue<float>()<data->minV) setValue(data->minV);
         if (getValue<float>()>data->maxV) setValue(data->maxV);
         callback();
@@ -167,7 +176,7 @@ bool SettingEntry::draw(FurnaceGUI* gui) {
     case SettingSliderInt: {
       assert(extData && "SettingSliderInt requires extData!");
       SettingEntryNumericInputExtData<int>* data=(SettingEntryNumericInputExtData<int>*)extData;
-      if (gui->CWSliderInt(_(label),(int*)value,data->minV,data->maxV,data->fmt)) {
+      if (gui->CWSliderInt(_(label),(int*)value,data->minV,data->maxV,data->ffmmtt)) {
         if (getValue<int>()<data->minV) setValue(data->minV);
         if (getValue<int>()>data->maxV) setValue(data->maxV);
         callback();

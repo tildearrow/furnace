@@ -33,8 +33,8 @@ typedef std::function<void(void)> entryCallback;
 // return true on setting change
 typedef std::function<bool(void)> boolReturnFunction;
 
-#define falseLambda []{return false;}
-#define trueLambda []{return true;}
+extern boolReturnFunction falseLambda;
+extern boolReturnFunction trueLambda;
 
 // keybinds vector
 typedef std::vector<int> keybindList;
@@ -89,23 +89,23 @@ struct SettingEntryNumericInputExtData {
   // (optional) input step sizes
   T step, stepFast;
   // (optional) display format
-  const char* fmt;
+  const char* ffmmtt;
   SettingEntryNumericInputExtData():
     minV(0), maxV(0),
     step(1), stepFast(16),
-    fmt(NULL) {}
+    ffmmtt(NULL) {}
   SettingEntryNumericInputExtData(T _min, T _max):
     minV(_min), maxV(_max),
     step(1), stepFast(16),
-    fmt(NULL) {}
-  SettingEntryNumericInputExtData(T _min, T _max, const char* _fmt):
+    ffmmtt(NULL) {}
+  SettingEntryNumericInputExtData(T _min, T _max, const char* _ffmmtt):
     minV(_min), maxV(_max),
     step(1), stepFast(16),
-    fmt(_fmt) {}
-  SettingEntryNumericInputExtData(T _min, T _max, T s, T sf, const char* _fmt=NULL):
+    ffmmtt(_ffmmtt) {}
+  SettingEntryNumericInputExtData(T _min, T _max, T s, T sf, const char* _ffmmtt=NULL):
     minV(_min), maxV(_max),
     step(s), stepFast(sf),
-    fmt(_fmt) {}
+    ffmmtt(_ffmmtt) {}
 };
 
 // text input definition
