@@ -2081,7 +2081,7 @@ void DivEngine::registerSystems() {
   );
 
   sysDefs[DIV_SYSTEM_YM2610B_EXT_NEW]=new DivSysDef(
-    _("Yamaha YM2610B (OPNB2) Extended Chabnel 3"), NULL, 0x18, 0, 21, 21, 21,
+    _("Yamaha YM2610B (OPNB2) Extended Channel 3"), NULL, 0x18, 0, 21, 21, 21,
     true, false, 0x151, false, (1U<<DIV_SAMPLE_DEPTH_ADPCM_A)|(1U<<DIV_SAMPLE_DEPTH_ADPCM_B)|(1U<<DIV_SAMPLE_DEPTH_8BIT), 0, 0, DIV_SYSTEM_YM2610B_NEW,
     _("so Taito asked Yamaha if they could get the two missing FM channels back, and Yamaha gladly provided them with this chip.\nthis one is in Extended Channel mode, which turns the third FM channel into four operators with independent notes/frequencies."),
     DivChanDefFunc({
