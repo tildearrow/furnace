@@ -13692,8 +13692,8 @@ msgid "all members of Deflers of Noice!"
 msgstr "alla medlemmar i Deflers of Noice!"
 
 #: src/gui/about.cpp:187
-msgid "copyright © 2021-2025 tildearrow"
-msgstr "upphovsrätt © 2021-2025 tildearrow"
+msgid "copyright © 2021-2027 tildearrow"
+msgstr "upphovsrätt © 2021-2027 tildearrow"
 
 #: src/gui/about.cpp:188
 msgid "(and contributors)."
