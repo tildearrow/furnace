@@ -1364,10 +1364,10 @@ void DivEngine::registerSystems() {
       {0x1c, {DIV_CMD_SNES_ECHO_FEEDBACK, _("1Cxx: Set echo feedback")}},
       {0x1e, {DIV_CMD_SNES_GLOBAL_VOL_LEFT, _("1Exx: Set dry output volume (left)")}},
       {0x1f, {DIV_CMD_SNES_GLOBAL_VOL_RIGHT, _("1Fxx: Set dry output volume (right)")}},
-      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (low byte)"), effectVal, constVal<0>}},
-      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (high byte)"), effectVal, constVal<1>}},
-      {0x2a, {DIV_CMD_RAM_LOAD, _("Sample load: load sample"), effectVal, constVal<0>}},
-      {0x2b, {DIV_CMD_RAM_LOAD, _("Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("28xx: Sample load: set address (low byte)"), effectVal, constVal<0>}},
+      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("29xx: Sample load: set address (high byte)"), effectVal, constVal<1>}},
+      {0x2a, {DIV_CMD_RAM_LOAD, _("2Axx: Sample load: load sample"), effectVal, constVal<0>}},
+      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
       {0x30, {DIV_CMD_SNES_ECHO_FIR, _("30xx: Set echo filter coefficient 0"),constVal<0>,effectVal}},
       {0x31, {DIV_CMD_SNES_ECHO_FIR, _("31xx: Set echo filter coefficient 1"),constVal<1>,effectVal}},
       {0x32, {DIV_CMD_SNES_ECHO_FIR, _("32xx: Set echo filter coefficient 2"),constVal<2>,effectVal}},
@@ -1660,10 +1660,10 @@ void DivEngine::registerSystems() {
     _("this is like SNES' sound chip but without interpolation and the rest of nice bits."),
     DivChanDefFunc(simpleChanDef<DIV_CH_PCM,DIV_INS_RF5C68,DIV_INS_AMIGA>),
     {
-      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (low byte)"), effectVal, constVal<0>}},
-      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (high byte)"), effectVal, constVal<1>}},
-      {0x2a, {DIV_CMD_RAM_LOAD, _("Sample load: load sample"), effectVal, constVal<0>}},
-      {0x2b, {DIV_CMD_RAM_LOAD, _("Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("28xx: Sample load: set address (low byte)"), effectVal, constVal<0>}},
+      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("29xx: Sample load: set address (high byte)"), effectVal, constVal<1>}},
+      {0x2a, {DIV_CMD_RAM_LOAD, _("2Axx: Sample load: load sample"), effectVal, constVal<0>}},
+      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
     }
   );
 
