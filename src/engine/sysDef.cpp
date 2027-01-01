@@ -1367,7 +1367,7 @@ void DivEngine::registerSystems() {
       {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("28xx: Sample load: set address (low byte)"), effectVal, constVal<0>}},
       {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("29xx: Sample load: set address (high byte)"), effectVal, constVal<1>}},
       {0x2a, {DIV_CMD_RAM_LOAD, _("2Axx: Sample load: load sample"), effectVal, constVal<0>}},
-      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 2Axx)"), effectVal, constVal<1>}},
       {0x30, {DIV_CMD_SNES_ECHO_FIR, _("30xx: Set echo filter coefficient 0"),constVal<0>,effectVal}},
       {0x31, {DIV_CMD_SNES_ECHO_FIR, _("31xx: Set echo filter coefficient 1"),constVal<1>,effectVal}},
       {0x32, {DIV_CMD_SNES_ECHO_FIR, _("32xx: Set echo filter coefficient 2"),constVal<2>,effectVal}},
@@ -1663,7 +1663,7 @@ void DivEngine::registerSystems() {
       {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("28xx: Sample load: set address (low byte)"), effectVal, constVal<0>}},
       {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("29xx: Sample load: set address (high byte)"), effectVal, constVal<1>}},
       {0x2a, {DIV_CMD_RAM_LOAD, _("2Axx: Sample load: load sample"), effectVal, constVal<0>}},
-      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 2Axx)"), effectVal, constVal<1>}},
     }
   );
 
