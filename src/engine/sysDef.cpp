@@ -1660,10 +1660,10 @@ void DivEngine::registerSystems() {
     _("this is like SNES' sound chip but without interpolation and the rest of nice bits."),
     DivChanDefFunc(simpleChanDef<DIV_CH_PCM,DIV_INS_RF5C68,DIV_INS_AMIGA>),
     {
-      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (low byte)"), effectVal, constVal<0>}},
-      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("Sample load: set address (high byte)"), effectVal, constVal<1>}},
-      {0x2a, {DIV_CMD_RAM_LOAD, _("Sample load: load sample"), effectVal, constVal<0>}},
-      {0x2b, {DIV_CMD_RAM_LOAD, _("Sample load: set sample index high byte (use before 1Axx)"), effectVal, constVal<1>}},
+      {0x28, {DIV_CMD_RAM_LOAD_ADDR, _("28xx: Sample load: set address (low byte)"), effectVal, constVal<0>}},
+      {0x29, {DIV_CMD_RAM_LOAD_ADDR, _("29xx: Sample load: set address (high byte)"), effectVal, constVal<1>}},
+      {0x2a, {DIV_CMD_RAM_LOAD, _("2Axx: Sample load: load sample"), effectVal, constVal<0>}},
+      {0x2b, {DIV_CMD_RAM_LOAD, _("2Bxx: Sample load: set sample index high byte (use before 2Axx)"), effectVal, constVal<1>}},
     }
   );
 
