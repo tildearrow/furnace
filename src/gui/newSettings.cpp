@@ -38,7 +38,7 @@ SettingEntry::SettingEntry():
   customDrawFunction(falseLambda) {}
 
 SettingEntry::SettingEntry(SettingType t, const char* l, const char* n, void* v, void* x, int xn, const char* d, boolReturnFunction b, entryCallback f) {
-  type=t,
+  type=t;
   label=l;
   confName=n;
   value=v;
