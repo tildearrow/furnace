@@ -104,6 +104,7 @@ the following formats and systems are supported:
 - TIunA assembly, using [Atari 2600 (with software pitch driver)](../7-systems/tia.md).
 - iPod .tone alarm, using [PC Speaker](../7-systems/pcspkr.md).
 - GRUB_INIT_TUNE, using [PC Speaker](../7-systems/pcspkr.md).
+- Atari Lynx music data (ca65 assembly), using [Atari Lynx/MIKEY](../7-systems/lynx.md).
 
 ## text
 
